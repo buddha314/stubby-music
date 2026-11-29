@@ -12,8 +12,14 @@ means another game's bevy_main_forks.json disagrees with this one, and replacing
 would change that game's physics under it. Reconcile the manifests (they must be
 identical), or pass --rebase-shared when moving every game to the new base on purpose.
 
+    tools/bevy_main_forks.py status                    # what each fork is on, and what is newer
+    tools/bevy_main_forks.py clones                    # local clones, upstream made unpushable
     tools/bevy_main_forks.py ensure [--rebase-shared]  # create forks/branches, push
     tools/bevy_main_forks.py patch                     # print the [patch.crates-io] block
+
+Our own changes to a fork (a port, a fix) live on its `bevy-main-base` branch: the
+release plus our commits, recorded as the fork's `base`. `docs/ENGINE-UPDATES.md`
+*Our forks* says how to add one and how to move to a new upstream release.
 """
 import json
 import os
@@ -56,22 +62,31 @@ def repositories(config):
     return list(repos.values())
 
 
+def local_clone(fork):
+    """The fork's local clone (`../forks/<name>`), made if missing, fetched. `origin` is
+    upstream, fetch-only: its push URL is disabled, as in the Jackdaw checkout, because
+    we never push upstream. `fork` is ours."""
+    name = fork['fork'].removeprefix('https://github.com/').split('/')[1]
+    path = WORK / name
+    if not path.exists():
+        WORK.mkdir(parents=True, exist_ok=True)
+        run('git', 'clone', '-q', fork['upstream'], str(path))
+    run('git', 'remote', 'set-url', 'origin', fork['upstream'], cwd=path)
+    run('git', 'remote', 'set-url', '--push', 'origin', 'DISABLED_READ_ONLY_DO_NOT_PUSH', cwd=path)
+    if subprocess.run(['git', 'remote', 'get-url', 'fork'], cwd=path, capture_output=True).returncode:
+        run('git', 'remote', 'add', 'fork', fork['fork'] + '.git', cwd=path)
+    run('git', 'fetch', '-q', '--tags', 'origin', cwd=path)
+    subprocess.run(['git', 'fetch', '-q', 'fork'], cwd=path)
+    return name, path
+
+
 def ensure(config, rebase_shared=False):
     for fork in repositories(config):
         owner_repo = fork['fork'].removeprefix('https://github.com/')
-        name = owner_repo.split('/')[1]
         if subprocess.run(['gh', 'repo', 'view', owner_repo], capture_output=True).returncode:
             upstream = fork['upstream'].removeprefix('https://github.com/')
             run('gh', 'repo', 'fork', upstream, '--clone=false', '--default-branch-only')
-        path = WORK / name
-        if not path.exists():
-            WORK.mkdir(parents=True, exist_ok=True)
-            run('git', 'clone', '-q', fork['upstream'], str(path))
-        run('git', 'remote', 'set-url', 'origin', fork['upstream'], cwd=path)
-        if subprocess.run(['git', 'remote', 'get-url', 'fork'], cwd=path, capture_output=True).returncode:
-            run('git', 'remote', 'add', 'fork', fork['fork'] + '.git', cwd=path)
-        run('git', 'fetch', '-q', '--tags', 'origin', cwd=path)
-        subprocess.run(['git', 'fetch', '-q', 'fork'], cwd=path)
+        name, path = local_clone(fork)
         run('git', 'checkout', '-q', '-f', '-B', config['branch'], fork['base'], cwd=path)
         changed = []
         for manifest in run('git', 'ls-files', '*Cargo.toml', cwd=path, capture=True).splitlines():
@@ -107,6 +122,50 @@ def ensure(config, rebase_shared=False):
         print(f"{name}: pushed {config['branch']} ({', '.join(changed)})")
 
 
+def latest_release(crate):
+    """The newest stable release on crates.io, or None if it cannot be asked."""
+    import urllib.request
+    request = urllib.request.Request(f'https://crates.io/api/v1/crates/{crate}',
+                                     headers={'User-Agent': 'bevy-main-forks-status'})
+    try:
+        with urllib.request.urlopen(request, timeout=20) as response:
+            crate_info = json.load(response)['crate']
+    except Exception:
+        return None
+    return crate_info.get('max_stable_version') or crate_info.get('max_version')
+
+
+def status(config):
+    """Read-only: per fork repository, the release we are on and the newest one, our own
+    commits on top of the release, and whether the generated branch is current."""
+    newer = []
+    for fork in repositories(config):
+        name, path = local_clone(fork)
+        git = lambda *args: subprocess.run(['git', *args], cwd=path, capture_output=True,
+                                           text=True).stdout.strip()
+        base = git('rev-parse', '--verify', '-q', f"{fork['base']}^{{commit}}")
+        # Ours: commits in the base that upstream has on no branch or tag.
+        ours = git('log', '--oneline', '--no-merges', base, '--not', '--remotes=origin',
+                   '--tags') if base else ''
+        generated = git('rev-parse', '-q', '--verify', f"fork/{config['branch']}^")
+        latest = latest_release(fork['crate'])
+        line = f"{name}: {fork['crate']} {fork['version']}"
+        if latest and latest != fork['version']:
+            line += f" (crates.io has {latest})"
+            newer.append(name)
+        line += f", base {fork['base'][:10]}"
+        if not base:
+            line += " NOT FOUND in the clone"
+        elif generated != base:
+            line += f"; {config['branch']} is not generated from it (run ensure)"
+        print(line)
+        for commit in ours.splitlines():
+            print(f"    ours: {commit}")
+    if newer:
+        print(f"\nNewer releases upstream: {', '.join(newer)}. Moving to one is a decision per "
+              "fork: docs/ENGINE-UPDATES.md, Our forks.")
+
+
 def patch(config):
     lines = ['[patch.crates-io]']
     for fork in config['forks']:
@@ -118,7 +177,12 @@ def main():
     config = json.loads(CONFIG.read_text())
     args = sys.argv[1:]
     command = args[0] if args else 'ensure'
-    if command == 'ensure':
+    if command == 'status':
+        status(config)
+    elif command == 'clones':
+        for fork in repositories(config):
+            print(local_clone(fork)[1])
+    elif command == 'ensure':
         ensure(config, rebase_shared='--rebase-shared' in args)
     elif command == 'patch':
         print(patch(config))

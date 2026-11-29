@@ -71,147 +71,147 @@
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_aeronet",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_avian3d",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_connection",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_core",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_frame_interpolation",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_inputs",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_inputs_bei",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_interpolation",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_link",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_messages",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_netcode",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_p2p",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_prediction",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_replication",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_serde",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_steam",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_sync",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_transport",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_udp",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "lightyear_utils",
       "version": "0.31.0",
       "upstream": "https://github.com/cBournhonesque/lightyear",
       "fork": "https://github.com/buddha314/lightyear",
-      "base": "c1c10bca97e56b6db8f1718c709d57b77ec6daeb"
+      "base": "419ba1c434835a9782e6fbd692b205a91d636d56"
     },
     {
       "crate": "aeronet_io",

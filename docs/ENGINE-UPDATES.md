@@ -116,12 +116,9 @@ the fork's `bevy-main` branch. Those branches are **shared by every buddha314 ga
   avian, so the pin check fails while `Cargo.lock` holds two. Keep the module off,
   or, to use it, add `[patch."https://github.com/jbuehler23/avian"]` entries that
   point `avian3d` and its helpers at our forks, so both resolve to one.
-- **A fork that needs a real code change** (say, when Bevy moves glam) is done once,
-  for every game: on its own branch under buddha314, recorded as that fork's `base`.
-  The convention is a `bevy-main-base` branch holding the release plus the port
-  (lightyear and bevy_replicon have one; `docs/MULTIPLAYER.md`). Never commit by
-  hand on `bevy-main`; the next `ensure` replaces it. See the Jackdaw checkout's
-  `docs/upgrading-bevy.md`, step 3.
+- **A fork that needs a real code change** (a port when Bevy moves glam, a bug fix)
+  is done once, for every game, on the fork's `bevy-main-base` branch: see *Our forks*
+  below. Never commit by hand on `bevy-main`; the next `ensure` replaces it.
 - **Several crates from one repository** (lightyear's 21) are one entry each, with
   the same `fork`, `upstream` and `base`. `ensure` builds each repository once and
   refuses entries that disagree. They are separate entries only so that `patch`
@@ -134,6 +131,55 @@ the fork's `bevy-main` branch. Those branches are **shared by every buddha314 ga
   when Cargo re-resolves (a new crate from the Jackdaw fork, say) it may lock a
   newer Bevy commit than the pin, which then needs a newer compiler. Put it back:
   `cargo update -p bevy@0.20.0-dev --precise <compatibility.json bevy rev>`.
+
+## Our forks: fixes, and upstream releases
+
+Like the Jackdaw fork (`buddha314/jackdaw`, which merges `jbuehler23/jackdaw`), every
+forked crate has an upstream we only read and a fork we own. **We never file issues or
+pull requests upstream, and never push there** (user, 2026-11-29): we fix things in our
+forks. Each fork repository has:
+
+| Where | What | Who writes it |
+| --- | --- | --- |
+| upstream (`origin` in the clone) | the crate's own repository | them; our clones cannot push to it |
+| `buddha314/<repo>` `bevy-main-base` | the release we are on, plus **our commits** (ports, fixes) | us, by hand, reviewed |
+| `buddha314/<repo>` `bevy-main` | `bevy-main-base` (or the release) + one generated commit pointing Bevy at git main | `ensure`, force-pushed |
+| `bevy_main_forks.json` `base` | the commit `bevy-main` is generated from | us, identical in every game |
+| `../forks/<repo>` | the local clone | `clones`, `status`, `ensure` |
+
+**See where things stand** (read-only; fetches):
+
+```bash
+tools/bevy_main_forks.py status   # per fork: our release, the newest on crates.io,
+                                  # our own commits, whether bevy-main is current
+tools/bevy_main_forks.py clones   # just make/refresh the local clones
+```
+
+**Fix a bug in a fork** (lightyear's rollback fix, 2026-11-29, is the example):
+
+1. In `../forks/<repo>`, work on `bevy-main-base` (create it from the release tag the
+   first time: `git switch -c bevy-main-base <tag>`). A worktree keeps the clone free:
+   `git worktree add ../<repo>-fix bevy-main-base`.
+2. Make the fix with a test that fails without it. To build it against the games' pins,
+   temporarily apply the generated manifest rewrite and the game's `[patch.crates-io]`
+   (and its `rust-toolchain.toml` and `Cargo.lock`); commit only the fix.
+3. Prove it in a game: point the game's `[patch.crates-io]` lines for that repository at
+   the worktree (`path = ...`), and run the game's tests, with any workaround removed.
+4. Push `bevy-main-base` to the fork, set that fork's `base` to the new commit in
+   **every** game's `bevy_main_forks.json`, and run `ensure --rebase-shared` once.
+5. In each game: `cargo update -p <crate>` for that repository's crates, check
+   `Cargo.lock` moved nothing else (`Adding a dependency can move Bevy` above), remove
+   the game's workaround, and run its tests.
+
+**Move a fork to a new upstream release** (when `status` reports one and we want it):
+
+1. Check the release builds at our Bevy pin before deciding: Bevy main moves faster
+   than releases, and a release on a newer Bevy may need porting.
+2. With our own commits: rebase them onto the new release tag
+   (`git rebase --onto <new tag> <old tag> bevy-main-base`), keep only what upstream
+   does not now do itself, and push. Without: the new tag is the base.
+3. Update `version` and `base` in every game's JSON, `ensure --rebase-shared`, then
+   each game re-pins and runs its tests, as above.
 
 ## Game-specific steps: `tools/game_hooks.sh`
 
