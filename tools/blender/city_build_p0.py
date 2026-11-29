@@ -6,7 +6,7 @@ import math
 import bmesh
 from mathutils import Vector
 
-from city_kit import (BAY, BED_Z, SLAB, WALL, WATER_Z, Piece, arch_opening, circle,
+from city_kit import (BAY, BED_Z, PODIUM, SLAB, WALL, WATER_Z, Piece, arch_opening, circle,
                       rounded_rect)
 
 P0 = {}
@@ -1024,4 +1024,78 @@ def vine_strip():
     p.box("Far", (0, -0.12, -2.2), (BAY, -0.1, 0.0), p.leaf(), far=True)
     p.connector("start", (0, 0, 0), (1, 0, 0))
     p.connector("end", (BAY, 0, 0), (1, 0, 0))
+    return p
+
+
+# ------------------------------------------------------------------ the podium (STR01)
+# A City stands on a podium PODIUM m above the desert floor, so its canal sits below its
+# promenade and above the ground. These pieces close its edges and lead down to the desert.
+# Origins are at promenade level (z 0); the ground is at z -PODIUM.
+
+
+@asset
+def podium_wall_4():
+    p = Piece("city_podium_wall_4", "CityPodiumWall4", catalog="foundation", priority="P0",
+              phases=("town", "city"),
+              about="A 4 m length of the City's podium edge: a stone retaining wall from below the "
+                    "desert floor up to the promenade, carved with strata, and a plaster parapet "
+                    "0.9 m above the paving. Origin at promenade level on the edge line; the "
+                    "outside (the drop) is -Y.")
+    y0 = -0.02   # just proud of the paving's edge, so the paving's face is hidden inside it
+    p.box("Wall", (0, y0, -PODIUM - 0.4), (BAY, 0.5, -SLAB), p.stone())
+    for k, z in enumerate((-2.1, -1.5, -1.25, -0.7)):
+        p.box(f"Strata{k}", (0, y0 - 0.04, z), (BAY, y0, z + (0.12 if k % 2 == 0 else 0.06)), p.relief(), small=True)
+    p.box("Parapet", (0, y0, -SLAB), (BAY, 0.45, 0.9), p.plaster())
+    p.box("Coping", (0, y0 - 0.05, 0.9), (BAY, 0.5, 0.98), p.stone_dark())
+    p.socket("Vine_top", (2.0, y0 - 0.05, 0.98), "vines over the podium's edge", accepts="vine")
+    p.connector("start", (0, 0, 0), (1, 0, 0))
+    p.connector("end", (BAY, 0, 0), (1, 0, 0))
+    p.collider("box", (2, 0.24, (0.98 - PODIUM - 0.4) / 2), (BAY, 0.52, 0.98 + PODIUM + 0.4))
+    return p
+
+
+@asset
+def podium_corner():
+    p = Piece("city_podium_corner", "CityPodiumCorner", catalog="foundation", priority="P0",
+              phases=("town", "city"),
+              about="The podium's outside corner: a rounded stone pier from the desert floor to "
+                    "1.2 m above the promenade, centred on the corner where two edge walls meet.")
+    p.box("Pier", (-0.45, -0.45, -PODIUM - 0.4), (0.45, 0.45, 1.1), p.stone(), round=0.3)
+    p.box("Cap", (-0.5, -0.5, 1.1), (0.5, 0.5, 1.2), p.stone_dark(), round=0.32, small=True)
+    p.collider("cylinder", (0, 0, (1.2 - PODIUM - 0.4) / 2), (0.5, 1.2 + PODIUM + 0.4))
+    return p
+
+
+@asset
+def podium_stairs():
+    p = Piece("city_podium_stairs", "CityPodiumStairs", catalog="foundation", priority="P0",
+              phases=("town", "city"),
+              about="Broad steps from the desert floor up to the City's promenade: 4 m wide, twelve "
+                    "0.2 m risers over 4.8 m, between plaster cheek walls, with a lantern each "
+                    "side. Takes the place of an edge wall; origin on the edge line at promenade "
+                    "level; the steps run out and down towards -Y.")
+    n, rise, tread = 12, PODIUM / 12, 0.4
+    sec = [(0.0, -PODIUM - 0.4), (0.0, -rise)]
+    for k in range(1, n + 1):
+        y = -tread * k
+        sec += [(y + tread, -rise * k), (y, -rise * k)]
+        if k < n:
+            sec += [(y, -rise * (k + 1))]
+    sec += [(-tread * n, -PODIUM - 0.4)]
+    sec = [(y, z) for y, z in sec]
+    p.section("Steps", sec, 0.3, BAY - 0.3, p.stone())
+    for x0, x1 in ((0.0, 0.3), (BAY - 0.3, BAY)):
+        cheek = [(0.0, -PODIUM - 0.4), (0.0, 0.9), (-0.4, 0.9), (-tread * n, -PODIUM + 0.6), (-tread * n, -PODIUM - 0.4)]
+        p.section(f"Cheek{x0}", cheek, x0, x1, p.plaster())
+    core, halo = p.lantern()
+    for x in (0.15, BAY - 0.15):
+        p.glow_point(f"Lamp{x}", (x, -0.2, 1.15), 0.05, 0.14, core, halo, shape=(1, 1, 1.3))
+    p.connector("promenade", (2, 0, 0), (0, 1, 0))
+    p.connector("ground", (2, -tread * n, -PODIUM), (0, -1, 0))
+    length = (PODIUM ** 2 + (tread * n) ** 2) ** 0.5
+    import math
+    p.collider("box", (2, -tread * n / 2, -PODIUM / 2 - 0.15), (BAY - 0.6, length, 0.3),
+               slope=math.atan2(PODIUM, tread * n), walkable=True)
+    p.collider("box", (0.15, -tread * n / 2, -PODIUM / 2), (0.3, tread * n, PODIUM + 1.8))
+    p.collider("box", (BAY - 0.15, -tread * n / 2, -PODIUM / 2), (0.3, tread * n, PODIUM + 1.8))
     return p

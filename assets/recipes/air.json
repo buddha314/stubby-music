@@ -3,6 +3,90 @@
   "format": 1,
   "air": [
     {
+      "id": "city_agave_air",
+      "asset": "city_agave",
+      "radius_m": 5.0,
+      "strength": 0.3,
+      "follows": "growth"
+    },
+    {
+      "id": "city_facade_green_air",
+      "asset": "city_facade_green_b",
+      "radius_m": 7.0,
+      "strength": 0.35,
+      "follows": "growth"
+    },
+    {
+      "id": "city_garden_deck_air",
+      "asset": "city_garden_deck",
+      "radius_m": 7.0,
+      "strength": 0.35,
+      "follows": "growth"
+    },
+    {
+      "id": "city_glow_air",
+      "asset": "city_glow",
+      "radius_m": 6.0,
+      "strength": 0.4,
+      "follows": "growth"
+    },
+    {
+      "id": "city_grass_air",
+      "asset": "city_grass",
+      "radius_m": 5.0,
+      "strength": 0.25,
+      "follows": "growth"
+    },
+    {
+      "id": "city_greenery_air",
+      "asset": "city_greenery",
+      "radius_m": 7.0,
+      "strength": 0.45,
+      "follows": "growth"
+    },
+    {
+      "id": "city_greenhouse_air",
+      "asset": "city_greenhouse",
+      "radius_m": 6.0,
+      "strength": 0.3,
+      "follows": "growth"
+    },
+    {
+      "id": "city_raised_beds_air",
+      "asset": "city_raised_beds",
+      "radius_m": 6.0,
+      "strength": 0.35,
+      "follows": "growth"
+    },
+    {
+      "id": "city_roof_planted_air",
+      "asset": "city_roof_planted",
+      "radius_m": 9.0,
+      "strength": 0.45,
+      "follows": "growth"
+    },
+    {
+      "id": "city_shrub_air",
+      "asset": "city_shrub",
+      "radius_m": 9.0,
+      "strength": 0.55,
+      "follows": "growth"
+    },
+    {
+      "id": "city_tree_air",
+      "asset": "city_tree",
+      "radius_m": 16.0,
+      "strength": 0.85,
+      "follows": "growth"
+    },
+    {
+      "id": "city_vine_strip_air",
+      "asset": "city_vine_strip",
+      "radius_m": 7.0,
+      "strength": 0.4,
+      "follows": "growth"
+    },
+    {
       "id": "desert_brush_air",
       "asset": "desert_brush",
       "radius_m": 8.0,

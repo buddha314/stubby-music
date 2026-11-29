@@ -5065,6 +5065,159 @@
    "city"
   ]
  },
+ "city_podium_corner": {
+  "model": "structures/city/city_podium_corner/city_podium_corner.glb#Scene0",
+  "size_metres": {
+   "width": 1.0,
+   "depth": 1.0,
+   "height": 4.0
+  },
+  "bounds_blender": {
+   "min": [
+    -0.5,
+    -0.5,
+    -2.8
+   ],
+   "max": [
+    0.5,
+    0.5,
+    1.2
+   ]
+  },
+  "connectors": {},
+  "sockets": {},
+  "triangles": {
+   "near": 120
+  },
+  "catalog": "City/Foundation",
+  "priority": "P0",
+  "phases": [
+   "town",
+   "city"
+  ]
+ },
+ "city_podium_stairs": {
+  "model": "structures/city/city_podium_stairs/city_podium_stairs.glb#Scene0",
+  "size_metres": {
+   "width": 4.0,
+   "depth": 4.8,
+   "height": 4.132
+  },
+  "bounds_blender": {
+   "min": [
+    0.0,
+    -4.8,
+    -2.8
+   ],
+   "max": [
+    4.0,
+    0.0,
+    1.332
+   ]
+  },
+  "connectors": {
+   "promenade": {
+    "position": [
+     2,
+     0,
+     0
+    ],
+    "direction": [
+     0,
+     1,
+     0
+    ]
+   },
+   "ground": {
+    "position": [
+     2,
+     -4.8,
+     -2.4
+    ],
+    "direction": [
+     0,
+     -1,
+     0
+    ]
+   }
+  },
+  "sockets": {},
+  "triangles": {
+   "near": 548
+  },
+  "catalog": "City/Foundation",
+  "priority": "P0",
+  "phases": [
+   "town",
+   "city"
+  ]
+ },
+ "city_podium_wall_4": {
+  "model": "structures/city/city_podium_wall_4/city_podium_wall_4.glb#Scene0",
+  "size_metres": {
+   "width": 4.0,
+   "depth": 0.57,
+   "height": 3.78
+  },
+  "bounds_blender": {
+   "min": [
+    0.0,
+    -0.07,
+    -2.8
+   ],
+   "max": [
+    4.0,
+    0.5,
+    0.98
+   ]
+  },
+  "connectors": {
+   "start": {
+    "position": [
+     0,
+     0,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ]
+   },
+   "end": {
+    "position": [
+     4.0,
+     0,
+     0
+    ],
+    "direction": [
+     1,
+     0,
+     0
+    ]
+   }
+  },
+  "sockets": {
+   "Vine_top": {
+    "position": [
+     2.0,
+     -0.07,
+     0.98
+    ],
+    "rotation_z": 0,
+    "accepts": "vine"
+   }
+  },
+  "triangles": {
+   "near": 84
+  },
+  "catalog": "City/Foundation",
+  "priority": "P0",
+  "phases": [
+   "town",
+   "city"
+  ]
+ },
  "city_privacy_screen": {
   "model": "structures/city/city_privacy_screen/city_privacy_screen.glb#Scene0",
   "size_metres": {
