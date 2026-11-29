@@ -5,6 +5,11 @@
 //! - `world`: the scene, seed and whether the seeded layout spawns ([`WorldSection`]).
 //!   Read at launch, before the app exists: the binary builds that world.
 //! - `calendar`: the time of day ([`CalendarSection`]).
+//! - `players` (the template's): every player's own, by key (add-per-player-saves). In
+//!   a shared world the host keeps each player's `pack` (inventory and recipe book,
+//!   [`PackSection`]) and, for players other than its own, their `place`
+//!   ([`RemotePlace`]); this machine's own place is `player` above. Keys: the Steam ID in
+//!   a Steam session, else the id each machine keeps ([`key_players`]).
 //!
 //! Saves from before the template's format (version 1 of stubby's own) are read by
 //! [`read_first_saves`]. The roadmap's full save (laid streams, racks, packs) adds
@@ -19,7 +24,17 @@ use stubby_player::{
     movement::{MoveBody, body_centre},
 };
 
-use crate::saves::{RestoreSave, SaveFile, SaveSection, SavedSection, SavesAppExt};
+use stubby_net::{
+    JoinedHost, NetPlayer,
+    lightyear::prelude::{NetworkTarget, Replicate},
+};
+use stubby_recipes::{Inventory, RecipeBook};
+
+use crate::multiplayer::inventory::Pack;
+use crate::recipes_plugin::PlayerInventory;
+use crate::saves::{
+    PlayerKey, PlayerSaveSection, RestoreSave, SaveFile, SaveSection, SavedSection, SavesAppExt,
+};
 
 /// How long after the world is up a save is restored: the scene's colliders must exist
 /// (they are built the frame after the models appear) before the body stands on them.
@@ -36,7 +51,12 @@ impl Plugin for SaveSectionsPlugin {
         app.add_save_section::<WorldSection>()
             .add_save_section::<PlayerPlace>()
             .add_save_section::<CalendarSection>()
-            .configure_sets(Update, RestoreSave.run_if(world_settled));
+            .add_player_save_section::<PackSection>()
+            .add_player_save_section::<RemotePlace>()
+            .configure_sets(Update, RestoreSave.run_if(world_settled))
+            // A UDP join uses the id this machine keeps, so the host knows it next time.
+            .insert_resource(stubby_net::ClientId(crate::saves::local_player_id()))
+            .add_systems(Update, key_players.before(RestoreSave));
     }
 }
 
@@ -112,6 +132,148 @@ impl SaveSection for PlayerPlace {
                 player.pitch_degrees.to_radians(),
                 0.,
             );
+        }
+    }
+}
+
+// --- every player's (add-per-player-saves) --- //
+
+/// Key every player in this machine's world (single player, or the host's) by the
+/// template's rules (`saves::key_player`): its own body (`MoveBody`) by its own key, the
+/// others by their connection. A joined client keeps nothing: the host saves.
+#[allow(clippy::type_complexity)]
+pub fn key_players(
+    players: Query<
+        (Entity, Option<&NetPlayer>, Has<MoveBody>),
+        (
+            Without<PlayerKey>,
+            Without<crate::saves::NotSaved>,
+            Or<(With<MoveBody>, With<NetPlayer>)>,
+        ),
+    >,
+    keyed: Query<&PlayerKey>,
+    joined: Option<Res<JoinedHost>>,
+    steam: Option<Res<crate::multiplayer::steam::SteamSession>>,
+    mut commands: Commands,
+) {
+    if joined.is_some() {
+        return;
+    }
+    let steam_id = steam
+        .filter(|session| session.lobby.is_some())
+        .map(|session| session.steam.me().raw());
+    let own_key = crate::saves::own_player_key(steam_id);
+    let mut taken: Vec<PlayerKey> = keyed.iter().copied().collect();
+    for (player, net, own) in &players {
+        let peer = net.map(|NetPlayer(peer)| *peer);
+        crate::saves::key_player(&mut commands, player, own, peer, own_key, &mut taken);
+    }
+}
+
+/// What a player carries.
+#[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
+pub struct SavedPack {
+    pub items: Inventory,
+    pub book: RecipeBook,
+}
+
+/// The per-player section `pack`: this machine's player's `PlayerInventory`, or a remote
+/// player's `Pack` on the host.
+pub struct PackSection;
+
+impl PlayerSaveSection for PackSection {
+    const KEY: &'static str = "pack";
+    const VERSION: u32 = 1;
+    type Data = SavedPack;
+
+    fn save(world: &mut World, player: Entity) -> Option<SavedPack> {
+        if world.get::<MoveBody>(player).is_some() {
+            let own = world.get_resource::<PlayerInventory>()?;
+            return Some(SavedPack {
+                items: own.items.clone(),
+                book: own.book.clone(),
+            });
+        }
+        let owner = world.get::<NetPlayer>(player)?.0;
+        let mut packs = world.query::<&Pack>();
+        let pack = packs.iter(world).find(|pack| pack.owner == owner)?;
+        Some(SavedPack {
+            items: pack.items.clone(),
+            book: pack.book.clone(),
+        })
+    }
+
+    fn restore(world: &mut World, player: Entity, saved: SavedPack) {
+        if world.get::<MoveBody>(player).is_some() {
+            if let Some(mut own) = world.get_resource_mut::<PlayerInventory>() {
+                own.items = saved.items;
+                own.book = saved.book;
+            }
+            return;
+        }
+        let Some(&NetPlayer(owner)) = world.get::<NetPlayer>(player) else {
+            return;
+        };
+        let mut packs = world.query::<&mut Pack>();
+        if let Some(mut pack) = packs.iter_mut(world).find(|pack| pack.owner == owner) {
+            pack.items = saved.items;
+            pack.book = saved.book;
+            return;
+        }
+        world.spawn((
+            Name::new(format!("Pack of {owner:?}")),
+            Pack {
+                owner,
+                items: saved.items,
+                book: saved.book,
+            },
+            Replicate::to_clients(NetworkTarget::Single(owner)),
+        ));
+    }
+}
+
+/// Where a remote player stood (their body's centre).
+#[derive(Serialize, Deserialize, Clone, Copy, Debug, PartialEq)]
+pub struct SavedSpot {
+    pub centre: [f32; 3],
+}
+
+/// The per-player section `place`, for players other than this machine's (whose own is
+/// `player`, with its facing): the host stands a returning friend where they were. Their
+/// facing follows their own input.
+pub struct RemotePlace;
+
+impl PlayerSaveSection for RemotePlace {
+    const KEY: &'static str = "place";
+    const VERSION: u32 = 1;
+    type Data = SavedSpot;
+
+    fn save(world: &mut World, player: Entity) -> Option<SavedSpot> {
+        if world.get::<MoveBody>(player).is_some() {
+            return None;
+        }
+        let at = world.get::<avian3d::prelude::Position>(player)?.0;
+        Some(SavedSpot {
+            centre: at.to_array(),
+        })
+    }
+
+    fn restore(world: &mut World, player: Entity, spot: SavedSpot) {
+        if world.get::<MoveBody>(player).is_some() {
+            return;
+        }
+        let at = Vec3::from_array(spot.centre);
+        let Ok(mut body) = world.get_entity_mut(player) else {
+            return;
+        };
+        if let Some(mut position) = body.get_mut::<avian3d::prelude::Position>() {
+            position.0 = at;
+        }
+        if let Some(mut transform) = body.get_mut::<Transform>() {
+            transform.translation = at;
+        }
+        if let Some(mut velocity) = body.get_mut::<avian3d::prelude::LinearVelocity>() {
+            velocity.0 = Vec3::ZERO;
         }
     }
 }

@@ -269,6 +269,11 @@ Adopted so far: **saved games**. `crates/stubby_game/src/saves.rs` is the templa
 module copied whole; change only its *Glue* block, and make other improvements in the
 template, then copy the file over again. Stubby's own state is sections in
 `save_sections.rs` (the template's `saving-game-state` skill says how to add one).
+**In a shared world the host's save keeps every player's own** (`PlayerSaveSection`s:
+`pack`, `place`), under a stable key (Steam ID in a Steam session, else the id each
+machine keeps in `<data>/player-id`, also its UDP client id). Anything a player owns is
+a per-player section; never key it by connection or by "the host". To test two players
+on one machine over UDP, give each copy its own `XDG_DATA_HOME`.
 
 **The running editor** is reachable over MCP: `tools/jackdaw.sh mcp` runs `jd mcp`
 (scene tree, BSN, operators with undo, screenshots). Claude Code starts it from

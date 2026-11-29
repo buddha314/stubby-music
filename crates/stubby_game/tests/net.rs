@@ -177,6 +177,11 @@ impl Session {
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
             // Each machine's rack plays into this peer's own engine (4.1).
             stubby_game::rack::RackEnginePlugin,
+            // The host's saves: every player's pack and place (add-per-player-saves).
+            (
+                stubby_game::saves::SavesPlugin,
+                stubby_game::save_sections::SaveSectionsPlugin,
+            ),
         ));
         server
     }
@@ -268,6 +273,18 @@ impl Session {
     }
 
     fn join_with_seed(&mut self, conditions: Option<LinkConditionerConfig>, seed: u64) -> usize {
+        let client_id = 100 + self.clients.len() as u64;
+        self.join_as(conditions, seed, client_id)
+    }
+
+    /// A client joining as netcode client `client_id`: the same id is the same player to
+    /// the host's saves.
+    fn join_as(
+        &mut self,
+        conditions: Option<LinkConditionerConfig>,
+        seed: u64,
+        client_id: u64,
+    ) -> usize {
         let id = self.clients.len();
         let mut client = Self::client_app(seed);
         let (client_io, server_io) = CrossbeamIo::new_pair();
@@ -277,10 +294,7 @@ impl Session {
         };
         let entity = client
             .world_mut()
-            .spawn((
-                net::client_endpoint(SERVER_ADDR, 100 + id as u64),
-                client_io,
-            ))
+            .spawn((net::client_endpoint(SERVER_ADDR, client_id), client_io))
             .insert(link())
             .id();
         self.server.world_mut().spawn((
@@ -1951,4 +1965,100 @@ fn a_late_joiner_finds_the_trees_grown() {
     session.until(3.0, "the grown oak at the late joiner", |s| {
         (oak_growth(&mut s.clients[late]) - 0.7).abs() < 0.01
     });
+}
+
+// --- The host's save keeps every player's own (add-per-player-saves) --- //
+
+/// A friend gathers square waves and walks off in the host's world; the host saves; the
+/// friend leaves. When the world is opened again, the friend (the same client id) comes
+/// back with their pack and where they stood, and a newcomer gets neither.
+#[test]
+fn a_returning_friend_finds_their_pack_and_place() {
+    use stubby_game::saves::{self, PlayerKey};
+    let mut session = Session::new(true);
+    // The world is up, so saves may be restored (after it settles).
+    session
+        .server
+        .insert_resource(stubby_game::menus::WorldReady);
+    let friend_id = 0x5eed;
+    let friend = session.join_as(None, 42, friend_id);
+    let body = joined(&mut session, friend);
+    session.seconds(1.5);
+    let peer = peer_of(&session.clients[friend], body);
+    let on_host = server_body(&mut session.server, peer);
+    assert_eq!(
+        session.server.world().get::<PlayerKey>(on_host),
+        Some(&PlayerKey(friend_id)),
+        "keyed by the id their machine keeps"
+    );
+
+    // Their pack gains three square waves; they walk off to a spot; the host saves.
+    let pack = pack_on_host(&mut session, friend);
+    session
+        .server
+        .world_mut()
+        .get_mut::<Pack>(pack)
+        .unwrap()
+        .items
+        .grant(&[stubby_recipes::Stack {
+            item: "square_wave".into(),
+            quantity: 3,
+        }])
+        .unwrap();
+    let spot = position(&session.server, on_host) + Vec3::new(5.0, 0.0, -3.0);
+    let world = session.server.world_mut();
+    world.get_mut::<Position>(on_host).unwrap().0 = spot;
+    world.get_mut::<Transform>(on_host).unwrap().translation = spot;
+    session.seconds(0.5);
+    let saved_at = position(&session.server, on_host);
+    let save = saves::capture(session.server.world_mut(), "Shared").unwrap();
+    let players = save
+        .read_section::<saves::PlayersSection>()
+        .unwrap()
+        .unwrap();
+    let entry = players
+        .get(&friend_id)
+        .expect("the friend is in the host's save");
+    assert!(entry.contains_key("pack") && entry.contains_key("place"));
+
+    // The friend leaves; the host opens the save; the friend and a newcomer join.
+    let world = session.clients[friend].world_mut();
+    let client = world
+        .query_filtered::<Entity, With<client::Client>>()
+        .single(world)
+        .unwrap();
+    world.trigger(client::Disconnect { entity: client });
+    session.until(5.0, "the friend's body to go", |s| {
+        let world = s.server.world_mut();
+        !world.query::<&NetPlayer>().iter(world).any(|p| p.0 == peer)
+    });
+    // A host opening a save starts with nobody's pack or entry: only the save has them.
+    let world = session.server.world_mut();
+    world.insert_resource(saves::SavedPlayers::default());
+    let packs: Vec<Entity> = world
+        .query_filtered::<Entity, With<Pack>>()
+        .iter(world)
+        .collect();
+    for pack in packs {
+        world.despawn(pack);
+    }
+    saves::restore(session.server.world_mut(), &save);
+    let again = session.join_as(None, 42, friend_id);
+    let back = joined(&mut session, again);
+    let newcomer = session.join_as(None, 42, 0xfeed);
+    joined(&mut session, newcomer);
+    session.until(3.0, "the friend's square waves", |s| {
+        held(&s.clients[again], "square_wave") == 3
+    });
+    let on_host = server_body(&mut session.server, peer_of(&session.clients[again], back));
+    assert!(
+        position(&session.server, on_host).distance(saved_at) < 0.5,
+        "the friend stands where they left: {} vs {saved_at}",
+        position(&session.server, on_host)
+    );
+    assert_eq!(
+        held(&session.clients[newcomer], "square_wave"),
+        0,
+        "a newcomer starts with the starter pack, nobody else's"
+    );
 }
