@@ -1,20 +1,14 @@
-//! Steam for the game, without Bevy: start-up with clear errors, the callback pump,
-//! lobbies, the build check, invites, rich presence and the `+connect_lobby` launch
-//! argument. The Bevy side (`stubby_game::multiplayer::steam`) runs lightyear over Steam P2P
-//! on the lobby this sets up; the template us-outpost-31's `docs/MULTIPLAYER.md` describes the session flow.
-//!
-//! Steam calls back through [`Steam::run_callbacks`]; what happened comes out of
-//! [`Steam::events`].
-
-use std::sync::{
-    Mutex,
-    mpsc::{Receiver, Sender, channel},
-};
+//! Steam for the game, without Bevy: clear start-up errors, lobbies, the build check,
+//! invites, rich presence and the `+connect_lobby` launch argument. Starting Steam and
+//! pumping its callbacks is `bevy-steamworks`' (our Bevy-main fork, bevy_main_forks.json):
+//! its `SteamworksEvent` messages carry every callback, and [`event_of`] says which ones
+//! a session cares about. The Bevy side (`stubby_game::multiplayer::steam`) runs lightyear
+//! over Steam P2P on the lobby this sets up; the template us-outpost-31's
+//! `docs/MULTIPLAYER.md` describes the session flow.
 
 pub use steamworks;
 use steamworks::{
-    CallbackHandle, ChatRoomEnterResponse, Client, GameLobbyJoinRequested, LobbyEnter, LobbyId,
-    LobbyType, SteamAPIInitError, SteamId,
+    CallbackResult, ChatRoomEnterResponse, Client, LobbyId, LobbyType, SteamAPIInitError, SteamId,
 };
 
 /// Lobby data keys the host publishes and a joining player checks.
@@ -117,7 +111,8 @@ impl std::fmt::Display for StartError {
 
 impl std::error::Error for StartError {}
 
-fn start_error(error: SteamAPIInitError) -> StartError {
+/// Why Steam could not start, for the player (from `bevy-steamworks`' start-up error).
+pub fn start_error(error: SteamAPIInitError) -> StartError {
     StartError(match error {
         SteamAPIInitError::NoSteamClient(detail) => format!(
             "Steam is not running, or you are not logged in. Start Steam, then the game again ({detail})."
@@ -144,46 +139,41 @@ pub enum Event {
     JoinRequested { lobby: LobbyId, friend: SteamId },
 }
 
-/// A running Steam connection.
+/// The session-relevant part of a Steam callback, if it is one.
+pub fn event_of(callback: &CallbackResult) -> Option<Event> {
+    Some(match callback {
+        CallbackResult::LobbyCreated(created) if created.result == 1 => {
+            Event::LobbyCreated(created.lobby)
+        }
+        CallbackResult::LobbyCreated(created) => Event::LobbyFailed(format!(
+            "Steam could not create a lobby (result {})",
+            created.result
+        )),
+        CallbackResult::LobbyEnter(entered) => match entered.chat_room_enter_response {
+            ChatRoomEnterResponse::Success => Event::LobbyEntered(entered.lobby),
+            other => Event::LobbyRefused(entered.lobby, refusal_reason(other)),
+        },
+        CallbackResult::GameLobbyJoinRequested(join) => Event::JoinRequested {
+            lobby: join.lobby_steam_id,
+            friend: join.friend_steam_id,
+        },
+        _ => return None,
+    })
+}
+
+/// The game's Steam calls, on a running client (`bevy-steamworks`' `Client`).
+#[derive(Clone)]
 pub struct Steam {
     client: Client,
-    events: Mutex<Receiver<Event>>,
-    sender: Sender<Event>,
-    _callbacks: Vec<CallbackHandle>,
+}
+
+impl From<Client> for Steam {
+    fn from(client: Client) -> Self {
+        Self { client }
+    }
 }
 
 impl Steam {
-    /// Start Steam for `app_id` (480, Spacewar, for development) and reach Valve's
-    /// relay network, which P2P sessions go through.
-    pub fn start(app_id: u32) -> Result<Self, StartError> {
-        let client = Client::init_app(app_id).map_err(start_error)?;
-        client.networking_utils().init_relay_network_access();
-        let (sender, events) = channel();
-        let joins = sender.clone();
-        let entries = sender.clone();
-        let callbacks = vec![
-            client.register_callback(move |join: GameLobbyJoinRequested| {
-                let _ = joins.send(Event::JoinRequested {
-                    lobby: join.lobby_steam_id,
-                    friend: join.friend_steam_id,
-                });
-            }),
-            client.register_callback(move |entered: LobbyEnter| {
-                let event = match entered.chat_room_enter_response {
-                    ChatRoomEnterResponse::Success => Event::LobbyEntered(entered.lobby),
-                    other => Event::LobbyRefused(entered.lobby, refusal_reason(other)),
-                };
-                let _ = entries.send(event);
-            }),
-        ];
-        Ok(Self {
-            client,
-            events: Mutex::new(events),
-            sender,
-            _callbacks: callbacks,
-        })
-    }
-
     /// The steamworks client, for lightyear's Steam transport.
     pub fn client(&self) -> &Client {
         &self.client
@@ -194,23 +184,10 @@ impl Steam {
         self.client.user().steam_id()
     }
 
-    /// Deliver Steam's callbacks; call once a frame.
-    pub fn run_callbacks(&self) {
-        self.client.run_callbacks();
-    }
-
-    /// What happened since the last call.
-    pub fn events(&self) -> Vec<Event> {
-        match self.events.lock() {
-            Ok(events) => events.try_iter().collect(),
-            Err(_) => Vec::new(),
-        }
-    }
-
     /// Create a lobby for up to `max_members` players: friends-only, or public.
-    /// Answers with [`Event::LobbyCreated`] or [`Event::LobbyFailed`].
+    /// Steam answers with a `LobbyCreated` callback ([`Event::LobbyCreated`] or
+    /// [`Event::LobbyFailed`]).
     pub fn host(&self, max_members: u32, friends_only: bool) {
-        let sender = self.sender.clone();
         let kind = if friends_only {
             LobbyType::FriendsOnly
         } else {
@@ -218,14 +195,8 @@ impl Steam {
         };
         self.client
             .matchmaking()
-            .create_lobby(kind, max_members, move |result| {
-                let _ = sender.send(match result {
-                    Ok(lobby) => Event::LobbyCreated(lobby),
-                    Err(error) => {
-                        Event::LobbyFailed(format!("Steam could not create a lobby: {error}"))
-                    }
-                });
-            });
+            // The answer also arrives as the callback `event_of` reads.
+            .create_lobby(kind, max_members, |_| {});
     }
 
     /// Publish our build on our lobby, and let friends join it from Steam (rich
@@ -344,11 +315,22 @@ mod tests {
     }
 
     #[test]
-    fn starting_without_steam_fails_with_advice_not_a_panic() {
-        // CI has no Steam client; a developer machine may. Either way: no panic,
-        // and a failure says what to do.
-        if let Err(error) = Steam::start(480) {
-            assert!(!error.0.is_empty());
-        }
+    fn a_session_hears_which_lobby_was_made_or_why_not() {
+        let lobby = LobbyId::from_raw(109775241);
+        let created =
+            |result| CallbackResult::LobbyCreated(steamworks::LobbyCreated { result, lobby });
+        assert_eq!(event_of(&created(1)), Some(Event::LobbyCreated(lobby)));
+        assert!(
+            matches!(event_of(&created(2)), Some(Event::LobbyFailed(why)) if why.contains('2'))
+        );
+        let other =
+            CallbackResult::GameOverlayActivated(steamworks::GameOverlayActivated { active: true });
+        assert_eq!(event_of(&other), None, "not a session's business");
+    }
+
+    #[test]
+    fn a_missing_steam_client_is_explained() {
+        let error = start_error(SteamAPIInitError::NoSteamClient("no pipe".into()));
+        assert!(error.0.contains("Steam is not running") && error.0.contains("no pipe"));
     }
 }

@@ -240,6 +240,14 @@
       "upstream": "https://github.com/leafwing-studios/leafwing-input-manager",
       "fork": "https://github.com/buddha314/leafwing-input-manager",
       "base": "f404e667409e29731dc9a41874bcae8ff3dd2e35"
+    },
+    {
+      "crate": "bevy-steamworks",
+      "version": "0.17.0",
+      "upstream": "https://github.com/HouraiTeahouse/bevy_steamworks",
+      "fork": "https://github.com/buddha314/bevy_steamworks",
+      "base": "649838f9fec757703a817b08d6fdfd66ad88cb3c",
+      "bevy_minor": "0.19"
     }
   ]
 }

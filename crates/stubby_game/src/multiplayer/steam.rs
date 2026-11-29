@@ -18,6 +18,7 @@
 //! reason in place of its Steam button. `--no-steam` does the same on purpose, for checking
 //! the menus on a machine whose Steam is logged in.
 use bevy::prelude::*;
+use bevy_steamworks::{SteamworksEvent, SteamworksPlugin, SteamworksSystem};
 use stubby_core::multiplayer::{DEFAULT_PORT, PROTOCOL_ID, SteamLobbySettings};
 use stubby_net::{
     NetMode, SessionEnded,
@@ -62,13 +63,20 @@ impl Plugin for SteamPlugin {
         let lobby_settings = SteamLobbySettings::default();
         // `--no-steam` leaves Steam alone: a check of the menus on a machine whose Steam is
         // logged in must not show its player in a game (app 480, Spacewar).
+        // `bevy-steamworks` starts Steam and turns its callbacks into messages.
         let started = if std::env::args().any(|arg| arg == NO_STEAM) {
             Err("started with --no-steam".to_string())
         } else {
-            Steam::start(lobby_settings.app_id).map_err(|error| error.to_string())
+            SteamworksPlugin::init_app(lobby_settings.app_id)
+                .map_err(|error| stubby_steam::start_error(error).to_string())
         };
         match started {
-            Ok(steam) => {
+            Ok(plugin) => {
+                app.add_plugins(plugin);
+                let client = (**app.world().resource::<bevy_steamworks::Client>()).clone();
+                // P2P sessions go through Valve's relay network.
+                client.networking_utils().init_relay_network_access();
+                let steam = Steam::from(client);
                 info!(
                     "Steam ready as {:?} (app {})",
                     steam.me(),
@@ -93,7 +101,7 @@ impl Plugin for SteamPlugin {
                             );
                         }
                     })
-                    .add_systems(PreUpdate, run_steam)
+                    .add_systems(PreUpdate, run_steam.after(SteamworksSystem::RunCallbacks))
                     .add_systems(
                         Update,
                         leave_ended_session.run_if(resource_added::<SessionEnded>),
@@ -148,11 +156,18 @@ pub enum Role {
     Joining,
 }
 
-/// Pump Steam and act on what it reports.
-fn run_steam(mut session: ResMut<SteamSession>, mut commands: Commands) {
+/// Act on what Steam reports (its callbacks, pumped by `bevy-steamworks`).
+fn run_steam(
+    mut session: ResMut<SteamSession>,
+    mut callbacks: MessageReader<SteamworksEvent>,
+    mut commands: Commands,
+) {
     let session = &mut *session;
-    session.steam.run_callbacks();
-    for event in session.steam.events() {
+    let events: Vec<Event> = callbacks
+        .read()
+        .filter_map(|SteamworksEvent::CallbackResult(callback)| stubby_steam::event_of(callback))
+        .collect();
+    for event in events {
         match event {
             Event::LobbyCreated(lobby) => {
                 session.lobby = Some(lobby);

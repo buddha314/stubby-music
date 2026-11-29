@@ -77,12 +77,14 @@ def ensure(config, rebase_shared=False):
         for manifest in run('git', 'ls-files', '*Cargo.toml', cwd=path, capture=True).splitlines():
             file = path / manifest
             text = file.read_text()
-            ported = port_manifest(text, config['bevy_minor'])
+            # A fork whose release is a Bevy minor behind (bevy-steamworks) names its own.
+            ported = port_manifest(text, fork.get('bevy_minor', config['bevy_minor']))
             if ported != text:
                 file.write_text(ported)
                 changed.append(manifest)
         if not changed:
-            sys.exit(f"{name}: no Bevy {config['bevy_minor']} dependencies to port; check the config")
+            minor = fork.get('bevy_minor', config['bevy_minor'])
+            sys.exit(f"{name}: no Bevy {minor} dependencies to port; check the config")
         run('git', 'add', *changed, cwd=path)
         run('git', '-c', 'commit.gpgsign=false', 'commit', '-q', '-m', MESSAGE, cwd=path)
         remote = f"fork/{config['branch']}"
