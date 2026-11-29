@@ -708,14 +708,64 @@ class Piece:
                        "materials": sorted(self.acoustics)}
         return prof
 
+    def merge_levels(self):
+        """Join each level's parts into one mesh node with one primitive per material
+        (2026-11-29, add-city-kit 5.5). The game spawns an entity per node and per
+        primitive, so a placed piece costs about ten entities instead of about twenty, and
+        the reference district was CPU-bound on entity count. Every part is built in the asset
+        frame with an identity transform, so joining is concatenation. Materials (and so cores
+        and halos) stay separate primitives.
+
+        Steam Audio reads the acoustic class from the node, so the joined near level carries
+        the class of its largest tagged surface (a facade is brick, a bridge rock); the
+        per-material classes stay in the material extras."""
+        levels = {"near": [o for o in self.meshes() if o not in self.far], "far": list(self.far)}
+        for level, objs in levels.items():
+            if len(objs) < 2:
+                continue
+            area = {}
+            for obj in objs:
+                cls = obj.get("acoustic")
+                if cls:
+                    area[cls] = area.get(cls, 0.0) + sum(p.area for p in obj.data.polygons)
+            acoustic = max(area, key=area.get) if area else None
+            slots, bm = [], bmesh.new()
+            for obj in objs:
+                before = len(bm.faces)
+                bm.from_mesh(obj.data)
+                bm.faces.ensure_lookup_table()
+                remap = []
+                for mat in obj.data.materials:
+                    if mat not in slots:
+                        slots.append(mat)
+                    remap.append(slots.index(mat))
+                for face in bm.faces[before:]:
+                    face.material_index = remap[face.material_index] if remap else 0
+            me = bpy.data.meshes.new(f"{self.kind}_{level.capitalize()}")
+            bm.to_mesh(me)
+            bm.free()
+            for mat in slots:
+                me.materials.append(mat)
+            merged = bpy.data.objects.new(f"{self.kind}_{level.capitalize()}", me)
+            self.collection.objects.link(merged)
+            merged.parent = objs[0].parent
+            if acoustic and level == "near":
+                merged["acoustic"] = acoustic
+            for obj in objs:
+                self.small.discard(obj)
+                bpy.data.objects.remove(obj, do_unlink=True)
+            if level == "far":
+                self.far = [merged]
+
     def finish(self):
         """Save the .blend (with an asset-marked collection of the near level), export the
         .glb, write asset.json and the prefab. Returns the manifest row."""
         near = [o for o in self.meshes() if o not in self.far]
         acoustic = self.tag_acoustics(near)
         lo, hi = self.bounds(near)
-        self.lod_levels()
         prof = self.profile(near, acoustic, lo, hi)
+        self.merge_levels()
+        self.lod_levels()
 
         # The asset browser's view: the near level and the sockets, instanced by the
         # district. Objects can sit in two collections; the export collection holds all.

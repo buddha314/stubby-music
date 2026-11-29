@@ -67,5 +67,6 @@
       "City_Bed",
       "City_Water"
     ]
-  }
+  },
+  "validation": "ok: glTF checks passed (check_city_kit.py)"
 }
