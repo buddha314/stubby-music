@@ -4601,7 +4601,7 @@ dependencies = [
  "vec_map",
  "wasm-bindgen",
  "web-sys",
- "windows 0.62.2",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -4800,7 +4800,7 @@ dependencies = [
  "log",
  "presser",
  "thiserror 2.0.20",
- "windows 0.62.2",
+ "windows 0.61.3",
 ]
 
 [[package]]
@@ -5026,7 +5026,7 @@ dependencies = [
  "js-sys",
  "log",
  "wasm-bindgen",
- "windows-core 0.62.2",
+ "windows-core 0.61.2",
 ]
 
 [[package]]
@@ -5879,6 +5879,7 @@ dependencies = [
  "fixed",
  "lightyear_serde",
  "lightyear_utils",
+ "mock_instant",
  "serde",
  "tracing",
 ]
@@ -6629,6 +6630,12 @@ dependencies = [
  "wasi",
  "windows-sys 0.61.2",
 ]
+
+[[package]]
+name = "mock_instant"
+version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9bb517913cfcfb9eeda59f36020269075a152701a01606c612f547e4890be399"
 
 [[package]]
 name = "moxcms"
@@ -9192,6 +9199,9 @@ dependencies = [
  "half",
  "hound",
  "jackdaw_terrain",
+ "lightyear_aeronet",
+ "lightyear_core",
+ "mock_instant",
  "png",
  "serde",
  "serde_json",

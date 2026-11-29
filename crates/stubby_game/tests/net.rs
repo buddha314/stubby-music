@@ -1,8 +1,10 @@
 //! Multiplayer in one process (add-multiplayer-and-menus 2.2–2.4), as the us-outpost-31
 //! template tests it: a server app and client apps joined by in-process crossbeam links
 //! (netcode on top, as over UDP), each with stubby's movement and the game's multiplayer
-//! glue. Frames advance in real time, one tick apart, because netcode keeps real-time
-//! timeouts; each test takes a few seconds.
+//! glue. Time is simulated, as lightyear's own test stepper does it: every frame moves
+//! one shared instant a tick on, for Bevy (`TimeUpdateStrategy::ManualInstant`) and for
+//! lightyear (`mock_instant`'s global clock, through its `test_utils` feature), so a busy
+//! machine cannot stretch a frame and nothing waits on the wall clock.
 //!
 //! What they check: a joining client gets its own body, predicted and bound to its keys;
 //! its inputs move the server's copy and prediction agrees, also over a laggy, lossy link;
@@ -11,7 +13,7 @@
 //! each player's inventory and the shared storage (3.2).
 
 use core::net::{Ipv4Addr, SocketAddr};
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use avian3d::prelude::*;
 use bevy::{ecs::relationship::Relationship, prelude::*, state::app::StatesPlugin};
@@ -122,10 +124,11 @@ struct Session {
     server: App,
     clients: Vec<App>,
     server_entity: Entity,
-    /// One session at a time: frames run in real time (netcode's timeouts are real), so
-    /// sessions running side by side starve each other and prediction drifts (seen
-    /// 2026-11-28 once the suite grew). Held until the session ends.
+    /// One session at a time: lightyear's mock clock is one for the whole process.
+    /// Held until the session ends.
     _serial: std::sync::MutexGuard<'static, ()>,
+    /// The simulated instant every app is at.
+    now: bevy::platform::time::Instant,
 }
 
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
@@ -223,6 +226,7 @@ impl Session {
             clients: Vec::new(),
             server_entity,
             _serial: serial,
+            now: bevy::platform::time::Instant::now(),
         }
     }
 
@@ -264,26 +268,31 @@ impl Session {
         id
     }
 
+    /// `n` frames, each a tick of simulated time for every app and for lightyear.
     fn frames(&mut self, n: usize) {
         for _ in 0..n {
-            let next = Instant::now() + TICK;
+            self.now += TICK;
+            mock_instant::global::MockClock::advance(TICK);
+            let at = || bevy::time::TimeUpdateStrategy::ManualInstant(self.now);
             for client in &mut self.clients {
+                client.insert_resource(at());
                 client.update();
             }
+            self.server.insert_resource(at());
             self.server.update();
-            std::thread::sleep(next.saturating_duration_since(Instant::now()));
         }
     }
-
-    /// Run until `done`, or fail after `seconds`.
+    /// Frames until `done`, for at most `seconds` of simulated time.
     fn until(&mut self, seconds: f32, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
-        let deadline = Instant::now() + Duration::from_secs_f32(seconds);
-        while !done(self) {
-            assert!(Instant::now() < deadline, "timed out waiting for {what}");
+        let frames = (seconds / TICK.as_secs_f32()).ceil() as usize;
+        for _ in 0..frames {
+            if done(self) {
+                return;
+            }
             self.frames(1);
         }
+        assert!(done(self), "timed out waiting for {what}");
     }
-
     fn seconds(&mut self, s: f32) {
         self.frames((s / TICK.as_secs_f32()).round() as usize);
     }
@@ -602,10 +611,6 @@ fn a_host_keeps_simulating_its_own_shared_entities() {
 /// not.
 #[test]
 fn the_same_world_generates_the_same_placements_and_keys() {
-    // Heavy: it would starve a session running beside it.
-    let _serial = ONE_AT_A_TIME
-        .lock()
-        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let layout = |seed: u64| {
         world(seed)
             .resolve_layout(&[])
@@ -1591,7 +1596,7 @@ fn a_shared_world_survives_a_lossy_link_and_a_late_joiner_finds_it_all() {
     assert!((calendar_s(&session.clients[late]) - calendar_s(&session.server)).abs() < 1.5);
 }
 
-/// A peer's audio engine, faked: its master clock is real time from where this engine
+/// A peer's audio engine, faked: its master clock is the session's time from where this engine
 /// started, plus the peer's master offset, as `bevy_stubby_audio` reads it.
 #[derive(Resource)]
 struct FakeEngine {
@@ -1626,7 +1631,7 @@ fn master_beats(app: &App) -> f64 {
 }
 
 /// Music together (4.2): engines started an hour apart; after joining, a client's master
-/// clock (which every machine's clock derives from) is the host's to within 20 ms, over a
+/// clock (which every machine's clock derives from) is the host's to within 2 ms, over a
 /// clean link and a laggy, lossy one. The measured drift is printed: this is the report.
 #[test]
 fn a_clients_music_follows_the_hosts_clock() {
@@ -1650,10 +1655,10 @@ fn a_clients_music_follows_the_hosts_clock() {
             sync.corrections
         );
         assert!(sync.corrections >= 1 && sync.measurements >= 4);
-        // 20 ms: under what an ear hears as two players out of time. In-process runs
-        // measure 5-12 ms on a quiet machine; a saturated one (another build running)
-        // drifts further, as a real joining game does while it loads.
-        assert!(error_ms.abs() < 20., "lossy={lossy}: {error_ms} ms apart");
+        // On simulated time the clocks agree exactly (0.00 ms, clean and lossy, also with
+        // every core busy): this checks the sync, not the machine. Two real games measure
+        // about 5 ms (add-multiplayer-and-menus 4.2).
+        assert!(error_ms.abs() < 2., "lossy={lossy}: {error_ms} ms apart");
     }
 }
 

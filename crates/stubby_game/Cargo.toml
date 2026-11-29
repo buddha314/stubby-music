@@ -44,3 +44,8 @@ png = "~0.18"
 [dev-dependencies]
 gltf = { version = "~1.4", features = ["extras"] }
 tempfile = "~3.27"
+# Multiplayer tests run on simulated time: lightyear reads its clock from mock_instant's
+# global clock (its own test stepper does the same), so a busy machine cannot stretch them.
+lightyear_core = { version = "0.31.0", features = ["test_utils"] }
+lightyear_aeronet = { version = "0.31.0", features = ["test_utils"] }
+mock_instant = "0.6"
