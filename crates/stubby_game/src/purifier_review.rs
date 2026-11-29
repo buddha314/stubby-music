@@ -19,6 +19,7 @@ const MODEL: &str = "machines/reed_water_purifier/reed_water_purifier.glb";
 pub struct PurifierReviewPlugin;
 impl Plugin for PurifierReviewPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         let e2e = std::env::args().find_map(|arg| {
             arg.strip_prefix("--purifier-e2e=")
                 .map(std::path::PathBuf::from)
@@ -277,9 +278,8 @@ fn script(
     mut player: ResMut<PlayerInventory>,
     mut crafts: MessageWriter<bevy_stubby_recipes::CraftRequest>,
     mut placing: ResMut<crate::build::Placing>,
-    (mut buttons, mut keys, mut capture): (
-        ResMut<ButtonInput<MouseButton>>,
-        ResMut<ButtonInput<KeyCode>>,
+    (mut tools, mut capture): (
+        ResMut<ButtonInput<stubby_core::Tool>>,
         ResMut<stubby_core::LookCapture>,
     ),
     (target, mut screens, nodes, eyes): (
@@ -381,9 +381,9 @@ fn script(
             match script.pressed_at {
                 None if live && waited > 0.3 => {
                     script.pressed_at = Some(now);
-                    keys.press(stubby_core::INTERACT);
+                    tools.press(stubby_core::Tool::Interact);
                 }
-                Some(t) if now - t > 0.5 => keys.release(stubby_core::INTERACT),
+                Some(t) if now - t > 0.5 => tools.release(stubby_core::Tool::Interact),
                 _ => {}
             }
             let done = script.pressed_at.is_some_and(|t| now - t > 0.8);
@@ -459,12 +459,12 @@ fn script(
             }
             if waited > 0.6 {
                 capture.0 = true;
-                buttons.press(MouseButton::Left);
+                tools.press(stubby_core::Tool::Place);
                 next(&mut script, Step::Click);
             }
         }
         Step::Click => {
-            buttons.release(MouseButton::Left);
+            tools.release(stubby_core::Tool::Place);
             next(&mut script, Step::Built);
         }
         Step::Built => {

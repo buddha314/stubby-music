@@ -164,7 +164,16 @@ fn spawn(mut commands: Commands) {
                         ..default()
                     },
                 ));
-                panel.spawn(text("Tab / Esc  close", 15., MUTED));
+                panel.spawn((
+                    text("", 15., MUTED),
+                    stubby_ui::prompts::Hint(|p| {
+                        format!(
+                            "{} / {}  close",
+                            p.action::<stubby_core::tool::Inventory>(),
+                            stubby_ui::back_input(p)
+                        )
+                    }),
+                ));
             });
         });
 }
@@ -272,6 +281,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(crate::recipes_plugin::RecipesPlugin::default())
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .init_resource::<ScreenMode>()
             .insert_resource(super::super::controls::LookCapture(true))
             .add_plugins(InventoryScreenPlugin)
@@ -286,8 +296,8 @@ mod tests {
             .unwrap();
         app.update();
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::Tab);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Inventory);
         app.update();
         app.update();
         let named: Vec<String> = app

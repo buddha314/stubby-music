@@ -270,6 +270,7 @@ struct View {
 pub struct MachineConfigurationPlugin;
 impl Plugin for MachineConfigurationPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         if !app.is_plugin_added::<MeshPickingPlugin>() {
             app.add_plugins(MeshPickingPlugin)
                 .insert_resource(MeshPickingSettings {
@@ -305,7 +306,7 @@ impl Plugin for MachineConfigurationPlugin {
 /// E opens the rack of the machine `interaction::InteractTarget` points at, and E again
 /// closes it (as Escape does).
 fn interact(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     profiles: Res<Profiles>,
     target: Res<stubby_core::InteractTarget>,
     mut state: ResMut<MachineInteraction>,
@@ -318,7 +319,7 @@ fn interact(
     state.target = None;
     state.prompt.clear();
     if let Some(Screen::MachineConfiguration(entity) | Screen::Crafting(entity)) = screens.open {
-        if !machines.contains(entity) || keys.just_pressed(stubby_core::INTERACT) {
+        if !machines.contains(entity) || tools.just_pressed(stubby_core::Tool::Interact) {
             screens.close();
         }
         return;
@@ -337,7 +338,7 @@ fn interact(
     };
     state.target = Some(machine);
     state.prompt.clone_from(&config.interact.prompt);
-    if keys.just_pressed(stubby_core::INTERACT) {
+    if tools.just_pressed(stubby_core::Tool::Interact) {
         // A craft bench (a lit campfire) opens its crafting screen; its rack is a tab away.
         screens.open = Some(if benches.contains(machine) {
             Screen::Crafting(machine)
@@ -933,6 +934,7 @@ mod tests {
             .init_resource::<MachineInteraction>()
             .init_resource::<ScreenMode>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .init_resource::<stubby_core::InteractTarget>()
             .add_message::<AssetUsed>()
             .add_message::<MachineConfigurationOpened>()
@@ -954,35 +956,43 @@ mod tests {
         app.update();
         assert_eq!(app.world().resource::<MachineInteraction>().prompt, prompt);
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(
             app.world().resource::<ScreenMode>().open,
             Some(Screen::MachineConfiguration(machine))
         );
         // E again closes it.
-        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-        keys.release(KeyCode::KeyE);
-        keys.clear();
-        keys.press(KeyCode::KeyE);
+        let mut tools = app
+            .world_mut()
+            .resource_mut::<ButtonInput<stubby_core::Tool>>();
+        tools.release(stubby_core::Tool::Interact);
+        tools.clear();
+        tools.press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(app.world().resource::<ScreenMode>().open, None);
         // E opens it again, and Escape closes it too.
-        let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-        keys.release(KeyCode::KeyE);
-        keys.clear();
+        let mut tools = app
+            .world_mut()
+            .resource_mut::<ButtonInput<stubby_core::Tool>>();
+        tools.release(stubby_core::Tool::Interact);
+        tools.clear();
         app.update();
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(
             app.world().resource::<ScreenMode>().open,
             Some(Screen::MachineConfiguration(machine))
         );
+        let mut tools = app
+            .world_mut()
+            .resource_mut::<ButtonInput<stubby_core::Tool>>();
+        tools.release(stubby_core::Tool::Interact);
+        tools.clear();
         let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-        keys.release(KeyCode::KeyE);
         keys.clear();
         keys.press(KeyCode::Escape);
         app.update();

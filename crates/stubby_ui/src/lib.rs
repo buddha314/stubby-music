@@ -3,6 +3,17 @@
 //! screen (the inventory, a rack) uses the same ones, so items look alike everywhere.
 use bevy::prelude::*;
 
+pub mod prompts;
+
+/// What closes a screen, for the device in use: Esc, or the controller's B.
+pub fn back_input(p: &prompts::Prompts) -> String {
+    if p.gamepad() {
+        p.button(GamepadButton::East)
+    } else {
+        p.key(KeyCode::Escape)
+    }
+}
+
 use style::{EDGE, INK, MUTED, PANEL};
 
 /// The HUD's one look (docs/art/style-guide.md, "HUD"): dark warm panels with a thin
@@ -67,23 +78,27 @@ pub mod style {
             .with_child(label(key, size, KEY_INK));
     }
 
-    /// How a key is written on a keycap.
+    /// A keycap naming the input for the device in use (`prompts::Hint`): the key, or
+    /// the controller's button once the player is on a controller.
+    pub fn keycap_hint(parent: &mut ChildSpawnerCommands, hint: crate::prompts::Hint, size: f32) {
+        parent
+            .spawn((
+                Node {
+                    padding: UiRect::axes(px(size * 0.5), px(size * 0.2)),
+                    min_width: px(size * 1.6),
+                    justify_content: JustifyContent::Center,
+                    border_radius: BorderRadius::all(px(3)),
+                    ..default()
+                },
+                BackgroundColor(KEY),
+                Pickable::IGNORE,
+            ))
+            .with_child((label("", size, KEY_INK), hint));
+    }
+
+    /// How a key is written on a keycap (the template's names, `prompts::key_name`).
     pub fn key_name(key: KeyCode) -> String {
-        match key {
-            KeyCode::Escape => "Esc".into(),
-            KeyCode::Tab => "Tab".into(),
-            KeyCode::Space => "Space".into(),
-            KeyCode::BracketLeft => "[".into(),
-            KeyCode::BracketRight => "]".into(),
-            KeyCode::Backslash => "\\".into(),
-            other => {
-                let name = format!("{other:?}");
-                name.strip_prefix("Key")
-                    .or_else(|| name.strip_prefix("Digit"))
-                    .unwrap_or(&name)
-                    .to_owned()
-            }
-        }
+        crate::prompts::key_name(key)
     }
 }
 

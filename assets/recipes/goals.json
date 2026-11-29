@@ -11,7 +11,7 @@
     {
       "id": "build_a_campfire",
       "name": "Build a campfire",
-      "description": "Press Q and build a campfire from the reeds you carry.",
+      "description": "Press {build} and build a campfire from the reeds you carry.",
       "scale": "minor",
       "part_of": "build_a_camp",
       "condition": {
@@ -119,7 +119,7 @@
     {
       "id": "craft_a_purifier_kit",
       "name": "Craft a purifier kit",
-      "description": "At a lit campfire, press E and craft a reed water purifier: 20 reeds, the filter and the oscilloscope, with the clock between 96 and 144 BPM.",
+      "description": "At a lit campfire, press {interact} and craft a reed water purifier: 20 reeds, the filter and the oscilloscope, with the clock between 96 and 144 BPM.",
       "scale": "minor",
       "part_of": "clean_the_water",
       "condition": {
@@ -130,7 +130,7 @@
     {
       "id": "build_a_check_dam",
       "name": "Build a check dam",
-      "description": "Press Q and build the purifier across a laid stream.",
+      "description": "Press {build} and build the purifier across a laid stream.",
       "scale": "minor",
       "part_of": "clean_the_water",
       "condition": {

@@ -232,15 +232,16 @@ fn bind_local_actions(
                 ]
             });
         } else if jump {
-            action
-                .insert(Press::default())
-                .apply_scene(bsn! { Bindings [ Binding(JUMP) -- Binding(GamepadButton::South) ] });
+            action.insert(Press::default()).apply_scene(
+                bsn! { Bindings [ Binding(JUMP) -- Binding(stubby_core::pad::JUMP) ] },
+            );
         } else if crouch {
-            action
-                .apply_scene(bsn! { Bindings [ Binding(CROUCH) -- Binding(GamepadButton::East) ] });
+            action.apply_scene(
+                bsn! { Bindings [ Binding(CROUCH) -- Binding(stubby_core::pad::CROUCH) ] },
+            );
         } else if sprint {
             action.apply_scene(
-                bsn! { Bindings [ Binding(KeyCode::ShiftLeft) -- Binding(GamepadButton::LeftThumb) ] },
+                bsn! { Bindings [ Binding(KeyCode::ShiftLeft) -- Binding(stubby_core::pad::SPRINT) ] },
             );
         }
     }
@@ -403,6 +404,7 @@ mod tests {
     use super::*;
     use bevy::time::TimeUpdateStrategy;
     use std::time::Duration;
+    use stubby_core::Screen;
 
     /// A slope, so the ground collider's orientation matters.
     const SLOPE: GroundHeight = GroundHeight(|p| 0.05 * p.x - 0.03 * p.y);
@@ -567,6 +569,91 @@ mod tests {
         let height = peak - ground;
         assert!((height - 1.225).abs() < 0.15, "jumped {height} m");
         assert!(landings <= 1, "held Space jumped {} times", landings + 1);
+    }
+
+    /// A sensor (an interaction marker) at head height never keeps the player crouched:
+    /// ahoy's stand-up check once counted sensors that movement ignores (our ahoy fork's
+    /// fix; found on hardware, 2026-11-29: stuck in crouch near a marker).
+    #[test]
+    fn a_marker_at_head_height_does_not_keep_the_player_crouched() {
+        let mut app = app();
+        let player = spawn_player(&mut app, 0., 6.);
+        run(&mut app, 4);
+        let head = feet(&app, player) + 1.5;
+        app.world_mut().spawn((
+            Sensor,
+            Collider::sphere(0.6),
+            Transform::from_xyz(0., head, 6.),
+        ));
+        hold::<Crouch>(&mut app, Some(true.into()));
+        run(&mut app, 16);
+        assert!(crouched(&app, player), "crouched");
+        hold::<Crouch>(&mut app, None);
+        run(&mut app, 16);
+        assert!(!crouched(&app, player), "stands up through a sensor");
+    }
+
+    /// Whether `player` is crouched (its eye at the crouch height).
+    fn crouched(app: &App, player: Entity) -> bool {
+        let eye = app.world().get::<Transform>(player).unwrap().translation.y;
+        (eye - feet(app, player) - CROUCH_HEIGHT).abs() < 0.05
+    }
+
+    /// B on a controller crouches while held, and letting go stands up, however a screen
+    /// opened or closed meanwhile (found on hardware: stuck in crouch, 2026-11-29).
+    #[test]
+    fn a_controller_crouch_ends_when_b_is_let_go() {
+        let mut app = app();
+        let player = spawn_player(&mut app, 0., 6.);
+        let pad = app.world_mut().spawn(Gamepad::default()).id();
+        let set = |app: &mut App, down: bool| {
+            let mut pad = app.world_mut().get_mut::<Gamepad>(pad).unwrap();
+            // As a real pad reports it: the button state and its analog value.
+            if down {
+                pad.digital_mut().press(GamepadButton::East);
+            } else {
+                pad.digital_mut().release(GamepadButton::East);
+            }
+            pad.analog_mut()
+                .set(GamepadButton::East, if down { 1.0 } else { 0.0 });
+        };
+        let screen = |app: &mut App, open: Option<Screen>| {
+            app.world_mut().resource_mut::<ScreenMode>().open = open;
+        };
+        run(&mut app, 4);
+        // Held in play, then let go.
+        set(&mut app, true);
+        run(&mut app, 16);
+        assert!(crouched(&app, player), "B held crouches");
+        set(&mut app, false);
+        run(&mut app, 16);
+        assert!(!crouched(&app, player), "let go: standing");
+        // Held while a screen opens, let go while it is open, then it closes.
+        set(&mut app, true);
+        run(&mut app, 16);
+        screen(&mut app, Some(Screen::Inventory));
+        run(&mut app, 4);
+        set(&mut app, false);
+        run(&mut app, 4);
+        screen(&mut app, None);
+        run(&mut app, 16);
+        assert!(
+            !crouched(&app, player),
+            "let go in a screen: standing after it closes"
+        );
+        // Pressed in a screen (B closes it), still held as play resumes, then let go.
+        screen(&mut app, Some(Screen::Inventory));
+        run(&mut app, 4);
+        set(&mut app, true);
+        run(&mut app, 1);
+        screen(&mut app, None);
+        run(&mut app, 3);
+        set(&mut app, false);
+        run(&mut app, 16);
+        assert!(
+            !crouched(&app, player),
+            "B that closed a screen: standing once let go"
+        );
     }
 
     #[test]

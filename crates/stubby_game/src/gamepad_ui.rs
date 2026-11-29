@@ -8,9 +8,12 @@
 //!   the first input focuses the screen's first control.
 //! - A: click the focused control. B: what Escape does (steps back, closes the screen).
 //!
-//! In play, the game's keys have controller buttons, sent as the keyboard would send them
-//! so every existing handler applies: Start opens the pause menu (and closes it), View
-//! the inventory (Tab), X interacts (E), Y builds (Q). A jumps and B crouches, as before.
+//! In play the controller is bound like the keyboard, by bevy_enhanced_input, in
+//! Satisfactory's layout (`stubby_core::pad`): X interact, Y inventory, LB build,
+//! LT dismantle, RT place, RB scanner, D-pad up recorder, View recipe book, D-pad
+//! left/right time (`stubby_player::tools`); A jump, B crouch (held), L3 sprint
+//! (`stubby_player::movement`). Here only Menu, which opens and closes the pause menu.
+//! Hints name the bound buttons while the player is on the controller.
 //! The machine rack (knobs and cables, dragged) is not covered yet.
 use std::time::Duration;
 
@@ -56,6 +59,7 @@ impl Plugin for GamepadUiPlugin {
         })
         .init_resource::<HeldDirection>()
         .init_resource::<PendingKeys>()
+        .init_resource::<crate::prompts::InputDevice>()
         .add_systems(PostUpdate, navigable.after(bevy::ui::UiSystems::Layout))
         .add_systems(
             Update,
@@ -166,7 +170,13 @@ fn release_keys(
     mut pending: ResMut<PendingKeys>,
     mut keyboard: MessageWriter<KeyboardInput>,
     windows: Query<Entity, With<PrimaryWindow>>,
+    mut device: ResMut<crate::prompts::InputDevice>,
 ) {
+    // The keys pressed for the controller (B's Escape) landed this frame and read as the
+    // keyboard: the player is still on the controller, so hints stay on its buttons.
+    if !pending.0.is_empty() && *device != crate::prompts::InputDevice::Gamepad {
+        *device = crate::prompts::InputDevice::Gamepad;
+    }
     let window = windows.single().unwrap_or(Entity::PLACEHOLDER);
     for (code, logical) in pending.0.drain(..) {
         keyboard.write(KeyboardInput {
@@ -198,7 +208,8 @@ fn press(
     pending.0.push((code, logical));
 }
 
-/// The game's keys from the controller: Start, View, and in play X and Y.
+/// Start opens the pause menu in play and closes it again (the other buttons are
+/// bevy_enhanced_input bindings: `stubby_player::tools`, `stubby_player::movement`).
 fn play_buttons(
     pads: Query<&Gamepad>,
     mut screens: ResMut<ScreenMode>,
@@ -206,50 +217,23 @@ fn play_buttons(
     mut keyboard: MessageWriter<KeyboardInput>,
     windows: Query<Entity, With<PrimaryWindow>>,
 ) {
-    let pressed = |button| pads.iter().any(|pad| pad.just_pressed(button));
-    let window = windows.single().unwrap_or(Entity::PLACEHOLDER);
-    let open = screens.open;
-    if pressed(GamepadButton::Start) {
-        match open {
-            // In play, straight to the pause menu (Escape first frees the mouse).
-            None => screens.open = Some(Screen::Pause),
-            Some(Screen::Pause) => press(
-                &mut pending,
-                &mut keyboard,
-                window,
-                key(KeyCode::Escape, Key::Escape),
-            ),
-            _ => {}
-        }
+    if !pads
+        .iter()
+        .any(|pad| pad.just_pressed(stubby_core::pad::PAUSE))
+    {
+        return;
     }
-    let in_play_or_inventory = matches!(open, None | Some(Screen::Inventory));
-    if pressed(GamepadButton::Select) && in_play_or_inventory {
-        press(
+    let window = windows.single().unwrap_or(Entity::PLACEHOLDER);
+    match screens.open {
+        // In play, straight to the pause menu (Escape first frees the mouse).
+        None => screens.open = Some(Screen::Pause),
+        Some(Screen::Pause) => press(
             &mut pending,
             &mut keyboard,
             window,
-            key(stubby_core::INVENTORY, Key::Tab),
-        );
-    }
-    if open.is_none() {
-        if pressed(GamepadButton::West) {
-            let e = Key::Character("e".into());
-            press(
-                &mut pending,
-                &mut keyboard,
-                window,
-                key(stubby_core::INTERACT, e),
-            );
-        }
-        if pressed(GamepadButton::North) {
-            let q = Key::Character("q".into());
-            press(
-                &mut pending,
-                &mut keyboard,
-                window,
-                key(stubby_core::BUILD, q),
-            );
-        }
+            key(KeyCode::Escape, Key::Escape),
+        ),
+        _ => {}
     }
 }
 

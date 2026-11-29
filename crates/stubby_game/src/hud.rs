@@ -15,7 +15,8 @@ use bevy::prelude::*;
 use bevy::reflect::TypePath;
 use bevy::render::render_resource::{AsBindGroup, ShaderType};
 use bevy::shader::ShaderRef;
-use stubby_core::{ScreenMode, keys};
+use stubby_core::ScreenMode;
+use stubby_ui::prompts::Hint;
 use stubby_ui::style::{self, AMBER, BAND, EDGE, INK, MUTED};
 use stubby_world::calendar::{CYCLE_SECONDS, Calendar, DAY_SECONDS};
 use stubby_world::lighting::CameraLightQuality;
@@ -155,15 +156,26 @@ fn card<'a>(parent: &'a mut ChildSpawnerCommands, width: f32) -> EntityCommands<
 #[derive(Component)]
 struct Notice;
 
-/// The tools the key hints list, left to right.
-fn hints() -> [(String, &'static str); 6] {
+/// The tools the key hints list, left to right: each names what is bound to it, for
+/// the keyboard or the controller, whichever is in use (add-input-prompts).
+fn hints() -> [(Hint, &'static str); 6] {
+    use stubby_core::tool::*;
     [
-        (style::key_name(keys::BUILD), "Build"),
-        (style::key_name(keys::RECORDER), "Recorder"),
-        (style::key_name(keys::FLASHLIGHT), "Scanner"),
-        (style::key_name(keys::INVENTORY), "Inventory"),
-        (style::key_name(keys::RECIPE_BOOK), "Recipes"),
-        ("[ ]".into(), "Time"),
+        (Hint(|p| p.action::<Build>()), "Build"),
+        (Hint(|p| p.action::<Recorder>()), "Recorder"),
+        (Hint(|p| p.action::<Flashlight>()), "Scanner"),
+        (Hint(|p| p.action::<Inventory>()), "Inventory"),
+        (Hint(|p| p.action::<RecipeBook>()), "Recipes"),
+        (
+            Hint(|p| {
+                if p.gamepad() {
+                    "D-pad L/R".into()
+                } else {
+                    format!("{} {}", p.action::<Slower>(), p.action::<Faster>())
+                }
+            }),
+            "Time",
+        ),
     ]
 }
 
@@ -283,7 +295,7 @@ fn spawn(
             },
         ))
         .with_children(|row| {
-            for (key, name) in hints() {
+            for (hint, name) in hints() {
                 row.spawn((
                     Node {
                         flex_direction: FlexDirection::Column,
@@ -299,7 +311,7 @@ fn spawn(
                     Pickable::IGNORE,
                 ))
                 .with_children(|tile| {
-                    style::keycap(tile, &key, 13.);
+                    style::keycap_hint(tile, hint, 13.);
                     tile.spawn(style::label(name, 12., INK));
                 });
             }

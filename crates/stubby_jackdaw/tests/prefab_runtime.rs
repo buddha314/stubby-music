@@ -59,6 +59,7 @@ fn saved_prefabs_become_live_runtime_assets() {
         .insert_resource(AuthoredLevel)
         .insert_resource(WorldSeed(42))
         .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<stubby_core::Tool>>()
         .init_resource::<stubby_jackdaw::calendar::Calendar>();
         app.add_plugins(SynthAudioPlugin {
             output: AudioOutput::Off,

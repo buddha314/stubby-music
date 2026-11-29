@@ -25,6 +25,7 @@ const REACH: f32 = 10.0;
 pub struct BuildPlugin;
 impl Plugin for BuildPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.init_resource::<Placing>()
             .init_resource::<BuiltCount>()
             .add_message::<BuildRequest>()
@@ -177,19 +178,28 @@ fn spawn_menu(
                                 .observe(choose);
                         }
                     });
-                panel.spawn(text("Q or Esc  close", 13., MUTED));
+                panel.spawn((
+                    text("", 13., MUTED),
+                    stubby_ui::prompts::Hint(|p| {
+                        format!(
+                            "{} or {}  close",
+                            p.action::<stubby_core::tool::Build>(),
+                            stubby_ui::back_input(p)
+                        )
+                    }),
+                ));
             });
         });
 }
 
 /// Q opens or closes the build menu; while building, Q leaves building instead.
 fn open_menu(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     mut screens: ResMut<ScreenMode>,
     stream: Option<Res<StreamBuild>>,
     mut placing: ResMut<Placing>,
 ) {
-    if !keys.just_pressed(stubby_core::keys::BUILD) {
+    if !tools.just_pressed(stubby_core::Tool::Build) {
         return;
     }
     if placing.active.is_some() {
@@ -333,7 +343,7 @@ fn place(
     mut commands: Commands,
     server: Option<Res<AssetServer>>,
     keys: Res<ButtonInput<KeyCode>>,
-    buttons: Res<ButtonInput<MouseButton>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     capture: Res<LookCapture>,
     screens: Res<ScreenMode>,
     ground: Res<GroundHeight>,
@@ -428,7 +438,7 @@ fn place(
         placing.valid = valid;
     }
     // The click that recaptures the cursor is not a build click.
-    if !(capture.captured() && buttons.just_pressed(MouseButton::Left)) {
+    if !(capture.captured() && tools.just_pressed(stubby_core::Tool::Place)) {
         return;
     }
     if !affordable {
@@ -641,7 +651,7 @@ fn shortfall_notice(
         .collect();
     if let Some(stack) = short.iter().find(|stack| crafted(&stack.item)) {
         return format!(
-            "A {} needs a {} kit: craft it at a lit campfire (E), then build it here.",
+            "A {} needs a {} kit: craft it at a lit campfire, then build it here.",
             name.to_lowercase(),
             item_name(&stack.item).trim_end_matches(" kit"),
         );

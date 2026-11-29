@@ -29,6 +29,7 @@ pub struct CalendarAdvance;
 pub struct CalendarPlugin;
 impl Plugin for CalendarPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.init_resource::<Calendar>()
             .init_resource::<stubby_core::SimSpeed>()
             .register_type::<Calendar>()
@@ -158,6 +159,7 @@ pub fn set_speed(time: &mut Time<Virtual>, speed: f32) {
 /// virtual time's speed itself (its timeline sync), so there only the calendar speeds up.
 fn speed_controls(
     keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     screens: Option<Res<stubby_core::ScreenMode>>,
     mut time: ResMut<Time<Virtual>>,
     mut sim: ResMut<stubby_core::SimSpeed>,
@@ -170,7 +172,7 @@ fn speed_controls(
         set_speed(time, speed);
         sim.0 = speed;
     };
-    if keys.just_pressed(KeyCode::BracketRight) {
+    if tools.just_pressed(stubby_core::Tool::Faster) {
         set_speed(
             &mut time,
             SPEEDS
@@ -179,7 +181,7 @@ fn speed_controls(
                 .unwrap_or(64.),
         );
     }
-    if keys.just_pressed(KeyCode::BracketLeft) {
+    if tools.just_pressed(stubby_core::Tool::Slower) {
         set_speed(
             &mut time,
             SPEEDS
@@ -427,19 +429,33 @@ mod tests {
         app.init_resource::<Time<Virtual>>()
             .init_resource::<stubby_core::SimSpeed>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .add_systems(Update, speed_controls);
-        for (key, expected) in [
-            (KeyCode::BracketLeft, 0.5),
-            (KeyCode::BracketRight, 1.),
-            (KeyCode::BracketRight, 2.),
-            (KeyCode::Backslash, 1.),
+        use stubby_core::Tool;
+        // Slower and Faster are tools (bevy_enhanced_input: [ and ], or the D-pad);
+        // the reset is the backslash key.
+        for (tool, expected) in [
+            (Some(Tool::Slower), 0.5),
+            (Some(Tool::Faster), 1.),
+            (Some(Tool::Faster), 2.),
+            (None, 1.),
         ] {
             app.world_mut()
                 .resource_mut::<ButtonInput<KeyCode>>()
                 .reset_all();
             app.world_mut()
-                .resource_mut::<ButtonInput<KeyCode>>()
-                .press(key);
+                .resource_mut::<ButtonInput<Tool>>()
+                .reset_all();
+            match tool {
+                Some(tool) => app
+                    .world_mut()
+                    .resource_mut::<ButtonInput<Tool>>()
+                    .press(tool),
+                None => app
+                    .world_mut()
+                    .resource_mut::<ButtonInput<KeyCode>>()
+                    .press(KeyCode::Backslash),
+            }
             app.update();
             assert_eq!(
                 app.world().resource::<Time<Virtual>>().relative_speed(),
@@ -517,14 +533,15 @@ mod tests {
         app.init_resource::<Time<Virtual>>()
             .init_resource::<stubby_core::SimSpeed>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .insert_resource(stubby_core::ScreenMode {
                 open: Some(stubby_core::Screen::Inventory),
                 closed_this_frame: false,
             })
             .add_systems(Update, speed_controls);
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::BracketRight);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Faster);
         app.update();
         assert_eq!(app.world().resource::<Time<Virtual>>().relative_speed(), 1.);
         // At 64x a two-second hitch advances the calendar at most 6.4 s.
