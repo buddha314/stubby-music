@@ -36,7 +36,7 @@ Port from the template (VerdantAI/us-outpost-31) rather than writing anew (D1).
 - [ ] 5.3 Two machines (breq and ctenophora, two Steam accounts) by hand
 
 ## 6. Lobby and hardening
-- [ ] 6.1 Pause menu as lobby: players, Invite friends, Leave (D8)
+- [x] 6.1 Pause menu as lobby: players, Invite friends, Leave (D8) (claimed: Claude). In a session the pause menu lists who is playing (Steam names in a Steam lobby, else Host and Player N, you marked; `SessionPlayers`), offers Invite Friends in a Steam lobby, and Exit to Main Menu becomes Leave Game (leaving the lobby first); a joined player sees "The host saves this world." instead of Save Game until the saves question is settled. Found: a `--host` launch connects before the camera exists, so the host's body was never bound to it (it could not move); own bodies are now bound whenever body and camera both exist (test)
 - [ ] 6.2 Session-ended screen; disconnect and refusal messages
 - [ ] 6.3 Late joiners receive the world state (open question 5)
 - [ ] 6.4 AGENTS.md: the multiplayer rules every new system must follow (route changes through the host; a two-peer test)

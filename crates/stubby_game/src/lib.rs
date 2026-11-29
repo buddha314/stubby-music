@@ -24,7 +24,7 @@ pub mod multiplayer;
 mod storage_screen;
 /// The multiplayer session (`stubby_net`), for the binaries.
 pub use stubby_net as net;
-mod pause_menu;
+pub mod pause_menu;
 pub mod saves;
 // The rack system (bevy_stubby_rack), under its old module names.
 pub use bevy_stubby_rack::{machine_config, rack, synth_modules};

@@ -153,7 +153,14 @@ impl Session {
             InventoriesPlugin,
             BuildingPlugin,
             StreamsPlugin,
-            (RacksPlugin, TimePlugin, JoiningPlugin, MusicPlugin),
+            (
+                RacksPlugin,
+                TimePlugin,
+                JoiningPlugin,
+                MusicPlugin,
+                // The pause menu, the lobby in a session (6.1).
+                stubby_game::pause_menu::PauseMenuPlugin,
+            ),
             // The stream tools, which lay locally unless the host decides.
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
             // Each machine's rack plays into this peer's own engine (4.1).
@@ -181,7 +188,14 @@ impl Session {
             InventoriesPlugin,
             BuildingPlugin,
             StreamsPlugin,
-            (RacksPlugin, TimePlugin, JoiningPlugin, MusicPlugin),
+            (
+                RacksPlugin,
+                TimePlugin,
+                JoiningPlugin,
+                MusicPlugin,
+                // The pause menu, the lobby in a session (6.1).
+                stubby_game::pause_menu::PauseMenuPlugin,
+            ),
             // The stream tools, which lay locally unless the host decides.
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
             // Each machine's rack plays into this peer's own engine (4.1).
@@ -1754,5 +1768,75 @@ fn a_machine_configured_by_one_player_plays_for_everyone() {
     spawn_burbler(&mut session.clients[late], at);
     session.until(3.0, "the burbler sounding at the late joiner", |s| {
         burbler_sounds(&mut s.clients[late])
+    });
+}
+
+fn lobby(app: &App) -> Vec<String> {
+    app.world()
+        .resource::<stubby_game::pause_menu::SessionPlayers>()
+        .0
+        .clone()
+}
+
+/// The pause menu is the lobby in a session (6.1): it lists who is playing, the host and
+/// each player, this player marked; and a joined player sees that the host saves.
+#[test]
+fn the_lobby_lists_who_is_playing() {
+    let mut session = Session::new(true);
+    let a = session.join(None);
+    let body = joined(&mut session, a);
+    session.until(3.0, "the host's own body", |s| {
+        local_body(&mut s.server).is_some()
+    });
+    let PeerId::Netcode(id) = peer_of(&session.clients[a], body) else {
+        panic!("a netcode client");
+    };
+    let player = format!("Player {}", id % 10_000);
+    session.until(3.0, "both lobbies listing both players", |s| {
+        lobby(&s.server).len() == 2 && lobby(&s.clients[a]).len() == 2
+    });
+    assert_eq!(
+        lobby(&session.server),
+        ["Host (you)".to_string(), player.clone()]
+    );
+    assert_eq!(
+        lobby(&session.clients[a]),
+        ["Host".to_string(), format!("{player} (you)")]
+    );
+}
+
+/// A host connects before its camera exists (a `--host` launch does, at startup): its
+/// body waits, and is bound to the camera once there, so the host can move (found
+/// 2026-11-28 checking the lobby: such a host's body was never its own).
+#[test]
+fn a_hosts_body_is_bound_once_its_camera_exists() {
+    let mut session = Session::new(true);
+    let camera = {
+        let world = session.server.world_mut();
+        world
+            .query_filtered::<Entity, With<Player>>()
+            .single(world)
+            .unwrap()
+    };
+    let parts = session
+        .server
+        .world_mut()
+        .entity_mut(camera)
+        .take::<(Player, Transform)>();
+    session.seconds(0.5);
+    let world = session.server.world_mut();
+    let bodies = world.query::<&NetPlayer>().iter(world).count();
+    assert_eq!(bodies, 1, "the host's body is there");
+    assert!(
+        local_body(&mut session.server).is_none(),
+        "but not bound without a camera"
+    );
+    session
+        .server
+        .world_mut()
+        .entity_mut(camera)
+        .insert(parts.unwrap());
+    session.until(1.0, "the host's body bound to its camera", |s| {
+        local_body(&mut s.server).is_some()
     });
 }

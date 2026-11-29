@@ -250,7 +250,8 @@ pub struct ServerPlayersPlugin;
 
 impl Plugin for ServerPlayersPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(spawn_connected_player);
+        app.add_observer(spawn_connected_player)
+            .add_systems(PreUpdate, bind_hosts_body);
     }
 }
 
@@ -259,8 +260,7 @@ pub struct ClientPlayersPlugin;
 
 impl Plugin for ClientPlayersPlugin {
     fn build(&self, app: &mut App) {
-        app.add_observer(predict_own_player)
-            .add_systems(PreUpdate, send_look)
+        app.add_systems(PreUpdate, (bind_predicted_body, send_look).chain())
             .add_systems(Update, show_other_players);
     }
 }
@@ -307,20 +307,19 @@ pub fn spawn_spot(index: usize) -> Vec2 {
 /// others.
 fn spawn_connected_player(
     connected: On<Add<Connected>>,
-    links: Query<(&RemoteId, Has<client::Client>), With<server::ClientOf>>,
+    links: Query<&RemoteId, With<server::ClientOf>>,
     players: Query<(), With<NetPlayer>>,
-    cameras: Query<Entity, With<Player>>,
     ground: Res<stubby_core::GroundHeight>,
     mut commands: Commands,
 ) {
     let link = connected.entity;
-    let Ok((remote, is_host)) = links.get(link) else {
+    let Ok(remote) = links.get(link) else {
         return;
     };
     let peer = remote.0;
     let spot = spawn_spot(players.iter().count());
     let feet = floor(&ground, spot.x, spot.y);
-    let mut body = commands.spawn((
+    let body = commands.spawn((
         Name::new(format!("Player {peer:?}")),
         NetPlayer(peer),
         movement::body(spot, feet),
@@ -332,30 +331,45 @@ fn spawn_connected_player(
             lifetime: Lifetime::SessionBased,
         },
     ));
-    if is_host && let Some(camera) = cameras.iter().next() {
-        body.insert(MoveBody { camera });
-    }
     let body = body.id();
     movement::spawn_actions(&mut commands, body);
     info!("player {peer:?} joined as {body:?}");
 }
 
 /// This client's own body arrived: simulate it here too (predicted), and follow it.
-fn predict_own_player(
-    added: On<Add<(NetPlayer, Predicted)>>,
-    bodies: Query<(), (With<NetPlayer>, With<Predicted>, Without<MoveBody>)>,
+/// The host's own body (its own link's), bound to the camera that drives it once both
+/// exist. Either may come first: a `--host` launch connects at startup, before the camera
+/// is spawned (found 2026-11-28: such a host had a body it could not move).
+fn bind_hosts_body(
+    bodies: Query<(Entity, &ControlledBy), (With<NetPlayer>, Without<MoveBody>)>,
+    host_links: Query<(), (With<client::Client>, With<server::ClientOf>)>,
     cameras: Query<Entity, With<Player>>,
     mut commands: Commands,
 ) {
-    if !bodies.contains(added.entity) {
-        return;
-    }
     let Some(camera) = cameras.iter().next() else {
         return;
     };
-    commands
-        .entity(added.entity)
-        .insert((movement::body_parts(), MoveBody { camera }));
+    for (body, owner) in &bodies {
+        if host_links.contains(owner.owner) {
+            commands.entity(body).insert(MoveBody { camera });
+        }
+    }
+}
+
+/// A client's own (predicted) body, completed and bound to its camera once both exist.
+fn bind_predicted_body(
+    bodies: Query<Entity, (With<NetPlayer>, With<Predicted>, Without<MoveBody>)>,
+    cameras: Query<Entity, With<Player>>,
+    mut commands: Commands,
+) {
+    let Some(camera) = cameras.iter().next() else {
+        return;
+    };
+    for body in &bodies {
+        commands
+            .entity(body)
+            .insert((movement::body_parts(), MoveBody { camera }));
+    }
 }
 
 /// lightyear sends an action's state only once it carries `InputMarker`, which it adds
