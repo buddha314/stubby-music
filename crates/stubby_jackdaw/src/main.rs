@@ -9,8 +9,11 @@ fn main() -> AppExit {
         ..default()
     });
     let plugins = jackdaw_runtime::maybe_windowless(plugins);
-    // `--load=<slot>`: the save names the scene and seed (add-save-slots).
-    let save = match stubby_jackdaw::saves::SaveGame::from_args(std::env::args()) {
+    // `--load=<slot>`: the save names the scene and seed (add-save-slots). Saves from
+    // before the template's format are converted as they are read.
+    use stubby_jackdaw::{save_sections, saves};
+    saves::read_older_saves_with(save_sections::read_first_saves);
+    let save = match saves::SaveFile::from_args(std::env::args()) {
         Some(Ok(save)) => Some(save),
         Some(Err(error)) => {
             eprintln!("Could not load the save: {error}");
@@ -18,8 +21,19 @@ fn main() -> AppExit {
         }
         None => None,
     };
+    let saved_world = match save
+        .as_ref()
+        .and_then(|s| s.read_section::<save_sections::WorldSection>())
+        .transpose()
+    {
+        Ok(world) => world,
+        Err(error) => {
+            eprintln!("Could not load the save: {error}");
+            return AppExit::error();
+        }
+    };
     let args: Vec<String> = std::env::args()
-        .chain(save.iter().flat_map(|s| s.world_args()))
+        .chain(saved_world.iter().flat_map(|w| w.world_args()))
         .collect();
     let config = match stubby_jackdaw::world_generation::WorldConfig::from_args(args) {
         Ok(config) => config,
@@ -36,11 +50,11 @@ fn main() -> AppExit {
     stubby_jackdaw::designer::launch();
     let legacy_review = std::env::args().any(|arg| arg.starts_with("--replenishment-review="));
     let mut app = App::new();
+    if saved_world.is_some_and(|w| !w.seeded_layout) {
+        app.insert_resource(save_sections::SkipSeededLayout);
+    }
     if let Some(save) = save {
-        if !save.seeded_layout {
-            app.insert_resource(stubby_jackdaw::saves::SkipSeededLayout);
-        }
-        app.insert_resource(stubby_jackdaw::saves::PendingRestore(save));
+        app.insert_resource(saves::PendingLoad(save));
     }
     if !legacy_review {
         app.insert_resource(stubby_jackdaw::prefabs::AuthoredLevel);

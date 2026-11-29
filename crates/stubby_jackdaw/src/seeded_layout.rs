@@ -19,7 +19,7 @@ impl Plugin for SeededLayoutPlugin {
         if !std::env::args().any(|arg| arg == "--no-seeded-layout")
             && !app
                 .world()
-                .contains_resource::<stubby_jackdaw::saves::SkipSeededLayout>()
+                .contains_resource::<stubby_jackdaw::save_sections::SkipSeededLayout>()
         {
             app.add_observer(spawn_seeded_layout);
         }

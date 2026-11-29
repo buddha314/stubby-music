@@ -265,6 +265,10 @@ The first four are **shared with every game on this stack**: they come from the
 template with `tools/update_engine_tools.sh`; improve them there, not here. This game
 was not made from the template, so template features (its menus, settings,
 diagnostics) are adopted by choice, not synced; `updating-from-the-template` says how.
+Adopted so far: **saved games**. `crates/stubby_game/src/saves.rs` is the template's
+module copied whole; change only its *Glue* block, and make other improvements in the
+template, then copy the file over again. Stubby's own state is sections in
+`save_sections.rs` (the template's `saving-game-state` skill says how to add one).
 
 **The running editor** is reachable over MCP: `tools/jackdaw.sh mcp` runs `jd mcp`
 (scene tree, BSN, operators with undo, screenshots). Claude Code starts it from

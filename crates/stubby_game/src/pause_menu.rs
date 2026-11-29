@@ -315,12 +315,12 @@ fn choose(
                 session.steam.invite(lobby);
             }
         }
-        Ok(Choice::Save) => commands.queue(
-            |world: &mut World| match crate::saves::write_quicksave(world) {
+        Ok(Choice::Save) => commands.queue(|world: &mut World| {
+            match crate::saves::write_slot(world, crate::saves::QUICKSAVE) {
                 Ok(path) => info!("Saved the game to {}", path.display()),
                 Err(error) => error!("Could not save the game: {error}"),
-            },
-        ),
+            }
+        }),
         Ok(Choice::Settings) => {
             crate::menus::open_settings(&mut screens, Screen::Pause, &mut commands);
         }

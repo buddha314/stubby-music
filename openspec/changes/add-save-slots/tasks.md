@@ -11,6 +11,10 @@
 - [x] 2.2 (claimed: Claude) Walkable City shapes solid (stood on); the canal bed a floor.
 - [x] 2.3 (claimed: Claude) Open the save in the game under the 20 s watchdog and look.
 
+## 2b. On the template's save file
+
+- [x] 2b.1 (claimed: Claude) `stubby_game::saves` is the template's module (us-outpost-31 `crates/game/src/saves.rs`), copied whole with only its *Glue* changed; stubby's state is three sections in `save_sections.rs` (`world`, `player`, `calendar`), restored once the world has stood 0.75 s. Saves in the first format convert on read (`read_first_saves`); the shipped City save and its generator write the new one. Checked in the game: the City, an old quicksave, and save-then-reload all open in place. 2026-11-29.
+
 ## 3. Later slices
 
 - [ ] 3.1 Save laid streams, racks, inventory, goals and world time's checkpoints.

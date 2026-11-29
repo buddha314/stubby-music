@@ -123,7 +123,7 @@ fn finish_loading(
     time: Res<Time<Real>>,
     ready: Option<Res<WorldReady>>,
     awaiting: Option<Res<AwaitScene>>,
-    restoring: Option<Res<crate::saves::PendingRestore>>,
+    restoring: Option<Res<crate::saves::PendingLoad>>,
     mut frames: Local<u32>,
     mut screens: ResMut<ScreenMode>,
 ) {
