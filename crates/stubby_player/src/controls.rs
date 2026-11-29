@@ -1,10 +1,12 @@
 //! Satisfactory-style first-person controls shared with Jackdaw Play: look (per frame),
 //! the screens' keys and mouse capture. Moving is `crate::movement` (bevy_ahoy in the
 //! fixed step); the camera carrying [`Player`] follows the body it moves.
+use bevy::ecs::relationship::Relationship;
 use bevy::{
     prelude::*,
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
+use bevy_enhanced_input::prelude::*;
 use stubby_core::{GroundHeight, INVENTORY, Screen, ScreenMode};
 
 pub const EYE_HEIGHT: f32 = 1.65;
@@ -49,12 +51,60 @@ pub fn spawn_transform(ground: &GroundHeight) -> Transform {
 }
 pub use stubby_core::LookCapture;
 
+/// Right-stick look, this machine's alone (not sent in a session: the camera's direction
+/// travels as `movement::Look`). A held stick is a turn *rate*: each axis goes through a
+/// dead zone and a response curve, is scaled to degrees per second and multiplied by the
+/// frame time, so it turns as fast at any frame rate (the template's tune-gamepad-look).
+#[derive(Component, Default)]
+pub struct StickLookControls;
+
+/// This frame's stick turn, `(right, up)` in radians.
+#[derive(Debug, InputAction)]
+#[action_output(Vec2)]
+pub struct StickLook;
+
+/// Full-tilt stick speeds, degrees per second (horizontal faster, as is common).
+pub const STICK_TURN_DEGREES: f32 = 150.0;
+pub const STICK_TILT_DEGREES: f32 = 100.0;
+/// The stick's response curve: slow and precise near the centre, fast at full tilt.
+pub const STICK_CURVE: f32 = 2.0;
+
+/// The camera gets its stick look as it appears.
+fn give_stick_look(added: On<Add<Player>>, mut commands: Commands) {
+    let stick = |axis: GamepadAxis, degrees_per_second: f32| {
+        (
+            axis,
+            DeadZone::default(),
+            ExponentialCurve::splat(STICK_CURVE),
+            Scale::splat(degrees_per_second.to_radians()),
+            DeltaScale::default(),
+        )
+    };
+    let camera = added.entity;
+    commands.entity(camera).insert(StickLookControls);
+    commands
+        .spawn((
+            ActionOf::<StickLookControls>::new(camera),
+            Action::<StickLook>::new(),
+        ))
+        .apply_scene(bsn! {
+            Bindings [
+                {bevy_enhanced_input::preset::axial::new(
+                    stick(GamepadAxis::RightStickX, STICK_TURN_DEGREES),
+                    stick(GamepadAxis::RightStickY, STICK_TILT_DEGREES)
+                )}
+            ]
+        });
+}
+
 pub struct PlayerControlsPlugin;
 impl Plugin for PlayerControlsPlugin {
     fn build(&self, app: &mut App) {
         crate::compass::add(app);
         crate::movement::add(app);
-        app.init_resource::<GroundHeight>()
+        app.add_input_context::<StickLookControls>()
+            .add_observer(give_stick_look)
+            .init_resource::<GroundHeight>()
             .insert_resource(LookCapture(true))
             .init_resource::<ScreenMode>()
             .add_systems(
@@ -120,27 +170,37 @@ pub fn capture_cursor(
         CursorGrabMode::None
     };
 }
-/// Mouse look, every frame while the cursor is captured. The body moves where the camera
-/// faces (`crate::movement`).
+/// Mouse and right-stick look, every frame while the cursor is captured. The body moves
+/// where the camera faces (`crate::movement`).
 fn look_around(
     capture: Res<LookCapture>,
     mut motion: MessageReader<bevy::input::mouse::MouseMotion>,
-    mut players: Query<&mut Transform, With<Player>>,
+    sticks: Query<(&Action<StickLook>, &ActionOf<StickLookControls>)>,
+    mut players: Query<(Entity, &mut Transform), With<Player>>,
 ) {
     let delta: Vec2 = motion.read().map(|event| event.delta).sum();
     if !capture.0 {
         return;
     }
-    for mut transform in &mut players {
-        look(&mut transform, delta);
+    for (camera, mut transform) in &mut players {
+        // Mouse: pixels, positive right and down.
+        let mut turn = Vec2::new(-delta.x, -delta.y) * 0.003;
+        // Stick: radians this frame, positive right and up.
+        if let Some((stick, _)) = sticks.iter().find(|(_, of)| of.get() == camera) {
+            turn += Vec2::new(-stick.x, stick.y);
+        }
+        look(&mut transform, turn);
     }
 }
-fn look(transform: &mut Transform, delta: Vec2) {
+
+/// Turn by `(yaw, pitch)` radians: pitch stops just short of straight up or down, and the
+/// view never rolls.
+fn look(transform: &mut Transform, turn: Vec2) {
     let (yaw, pitch, _) = transform.rotation.to_euler(EulerRot::YXZ);
     transform.rotation = Quat::from_euler(
         EulerRot::YXZ,
-        yaw - delta.x * 0.003,
-        (pitch - delta.y * 0.003).clamp(-1.54, 1.54),
+        yaw + turn.x,
+        (pitch + turn.y).clamp(-1.54, 1.54),
         0.,
     );
 }
@@ -265,10 +325,84 @@ mod tests {
         assert!((crate::compass::offset(heading, 90.) - 15.).abs() < 0.001);
     }
 
+    /// Hold the right stick at `stick` for `seconds` at `fps`; return how fast the camera
+    /// turned, `(yaw, pitch)` in degrees per second.
+    fn stick_turn(stick: Vec2, fps: f64, seconds: f64) -> Vec2 {
+        use bevy::time::TimeUpdateStrategy;
+        let mut app = App::new();
+        app.add_plugins((
+            MinimalPlugins,
+            AssetPlugin::default(),
+            bevy::scene::ScenePlugin,
+            bevy::input::InputPlugin,
+            EnhancedInputPlugin,
+        ))
+        .add_input_context::<StickLookControls>()
+        .add_observer(give_stick_look)
+        .insert_resource(LookCapture(true))
+        .insert_resource(TimeUpdateStrategy::ManualDuration(
+            std::time::Duration::from_secs_f64(1.0 / fps),
+        ))
+        .add_systems(Update, look_around);
+        app.finish();
+        app.cleanup();
+        let mut pad = Gamepad::default();
+        pad.analog_mut().set(GamepadAxis::RightStickX, stick.x);
+        pad.analog_mut().set(GamepadAxis::RightStickY, stick.y);
+        app.world_mut().spawn(pad);
+        let camera = app
+            .world_mut()
+            .spawn((Player { feet: 0.0 }, Transform::default()))
+            .id();
+        for _ in 0..3 {
+            app.update();
+        }
+        let angles = |app: &App| {
+            let (yaw, pitch, _) = app
+                .world()
+                .get::<Transform>(camera)
+                .unwrap()
+                .rotation
+                .to_euler(EulerRot::YXZ);
+            Vec2::new(yaw.to_degrees(), pitch.to_degrees())
+        };
+        let before = angles(&app);
+        let frames = (fps * seconds).round() as usize;
+        for _ in 0..frames {
+            app.update();
+        }
+        (angles(&app) - before) * (fps / frames as f64) as f32
+    }
+
+    /// The right stick turns at its degrees per second at any frame rate: right turns
+    /// right (yaw falls), up looks up (the template's tune-gamepad-look).
+    #[test]
+    fn stick_look_is_a_rate_and_up_looks_up() {
+        for fps in [30.0, 60.0, 144.0] {
+            let right = stick_turn(Vec2::X, fps, 1.0);
+            assert!(
+                (right.x + STICK_TURN_DEGREES).abs() < 1.5 && right.y.abs() < 0.01,
+                "full right at {fps} fps: {right}"
+            );
+            // Half a second's tilt keeps clear of the pitch limit.
+            let up = stick_turn(Vec2::Y, fps, 0.5);
+            assert!(
+                (up.y - STICK_TILT_DEGREES).abs() < 1.5 && up.x.abs() < 0.01,
+                "full up at {fps} fps: {up}"
+            );
+        }
+        assert_eq!(
+            stick_turn(Vec2::new(0.05, -0.05), 60.0, 1.0),
+            Vec2::ZERO,
+            "dead zone"
+        );
+    }
+
     #[test]
     fn mouse_turns_heading_and_pitch_without_roll_or_flip() {
         let mut t = spawn_transform(&GROUND);
-        look(&mut t, Vec2::new(200., -10000.));
+        // 200 px right and 10000 px up, at the mouse's 0.003 rad per pixel.
+        look(&mut t, Vec2::new(-0.6, 30.0));
         let (yaw, pitch, roll) = t.rotation.to_euler(EulerRot::YXZ);
         assert!((yaw + stubby_core::OPENING_HEADING_DEGREES.to_radians() + 0.6).abs() < 0.001);
         assert!((pitch - 1.54).abs() < 0.001);
