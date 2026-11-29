@@ -706,6 +706,7 @@ mod prefab_tests {
         .insert_resource(stubby_world::WorldSeed(42))
         .init_resource::<stubby_world::calendar::Calendar>()
         .init_resource::<ButtonInput<KeyCode>>()
+        .init_resource::<ButtonInput<stubby_core::Tool>>()
         .add_plugins(SynthAudioPlugin {
             output: AudioOutput::Off,
             demo: false,
@@ -894,8 +895,8 @@ mod prefab_tests {
             .resource_mut::<stubby_core::InteractTarget>() =
             stubby_core::InteractTarget::Pickup(reed);
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(
             app.world()
@@ -914,8 +915,8 @@ mod prefab_tests {
             start + 6
         );
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .release(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .release(stubby_core::Tool::Interact);
         app.world_mut()
             .resource_mut::<stubby_world::calendar::Calendar>()
             .elapsed = Duration::from_secs(60);
@@ -929,8 +930,8 @@ mod prefab_tests {
             start + 6
         );
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(
             app.world()

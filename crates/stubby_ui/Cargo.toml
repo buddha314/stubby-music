@@ -10,3 +10,5 @@ publish = false
 [dependencies]
 bevy.workspace = true
 bevy.features = ["3d", "ui", "mesh_picking"]
+# Hints name bevy_enhanced_input actions by their bindings (prompts.rs).
+bevy_enhanced_input.workspace = true

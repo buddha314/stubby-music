@@ -7,7 +7,7 @@ use bevy::{
     window::{CursorGrabMode, CursorOptions, PrimaryWindow},
 };
 use bevy_enhanced_input::prelude::*;
-use stubby_core::{GroundHeight, INVENTORY, Screen, ScreenMode};
+use stubby_core::{GroundHeight, Screen, ScreenMode};
 
 pub const EYE_HEIGHT: f32 = 1.65;
 pub const CROUCH_HEIGHT: f32 = 1.0;
@@ -102,6 +102,7 @@ impl Plugin for PlayerControlsPlugin {
     fn build(&self, app: &mut App) {
         crate::compass::add(app);
         crate::movement::add(app);
+        crate::tools::add(app);
         app.add_input_context::<StickLookControls>()
             .add_observer(give_stick_look)
             .init_resource::<GroundHeight>()
@@ -123,6 +124,7 @@ impl Plugin for PlayerControlsPlugin {
 /// Satisfactory's escape menu (user, 2026-11-17).
 pub fn toggle_screens(
     keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     capture: Option<Res<LookCapture>>,
     mut screens: ResMut<ScreenMode>,
 ) {
@@ -133,7 +135,7 @@ pub fn toggle_screens(
         screens.closed_this_frame = false;
         return;
     }
-    if keys.just_pressed(INVENTORY) && screens.open != Some(Screen::Pause) {
+    if tools.just_pressed(stubby_core::Tool::Inventory) && screens.open != Some(Screen::Pause) {
         screens.open = match screens.open {
             Some(Screen::Inventory) => None,
             _ => Some(Screen::Inventory),
@@ -214,6 +216,7 @@ mod tests {
     fn focus_loss_releases_cursor_and_click_recaptures() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .init_resource::<ButtonInput<MouseButton>>()
             .insert_resource(LookCapture(true))
             .init_resource::<ScreenMode>()
@@ -260,16 +263,27 @@ mod tests {
     fn escape_and_tab_leave_the_menus_to_themselves() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .insert_resource(LookCapture(false))
             .init_resource::<ScreenMode>()
             .add_systems(Update, toggle_screens);
         for menu in [Screen::MainMenu, Screen::Loading, Screen::Settings] {
             app.world_mut().resource_mut::<ScreenMode>().open = Some(menu);
-            for key in [KeyCode::Escape, INVENTORY] {
+            for key in ["Escape", "Inventory"] {
                 let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
                 keys.release_all();
                 keys.clear();
-                keys.press(key);
+                if key == "Escape" {
+                    keys.press(KeyCode::Escape);
+                }
+                let mut tools = app
+                    .world_mut()
+                    .resource_mut::<ButtonInput<stubby_core::Tool>>();
+                tools.release_all();
+                tools.clear();
+                if key == "Inventory" {
+                    tools.press(stubby_core::Tool::Inventory);
+                }
                 app.update();
                 assert_eq!(
                     app.world().resource::<ScreenMode>().open,
@@ -284,6 +298,7 @@ mod tests {
     fn escape_frees_the_cursor_then_opens_the_pause_menu_then_resumes() {
         let mut app = App::new();
         app.init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .insert_resource(LookCapture(true))
             .init_resource::<ScreenMode>()
             .add_systems(Update, toggle_screens);
@@ -307,8 +322,10 @@ mod tests {
             let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
             keys.release(KeyCode::Escape);
             keys.clear();
-            keys.press(INVENTORY);
         }
+        app.world_mut()
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Inventory);
         app.update();
         assert_eq!(open(&app), Some(Screen::Pause));
         // Escape on the menu resumes.

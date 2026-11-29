@@ -79,6 +79,7 @@ impl<S> Default for StreamBuildPlugin<S> {
 }
 impl<S: Stock> Plugin for StreamBuildPlugin<S> {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.init_resource::<SegmentCost>()
             .add_plugins(stubby_ui::ItemTooltipPlugin)
             .init_resource::<StreamBuild>()
@@ -784,6 +785,7 @@ fn aim(camera: &GlobalTransform, height: f32, from: Vec3) -> Vec3 {
 
 fn build_input(
     keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     buttons: Res<ButtonInput<MouseButton>>,
     capture: Res<LookCapture>,
     screens: Res<ScreenMode>,
@@ -793,7 +795,7 @@ fn build_input(
     build.click = capture.captured() && buttons.just_pressed(MouseButton::Left);
     if screens.open.is_some() {
         build.active = false;
-    } else if keys.just_pressed(stubby_core::keys::BUILD) && build.active {
+    } else if tools.just_pressed(stubby_core::Tool::Build) && build.active {
         // Q leaves stream building; opening it is the build menu's (the game's) job.
         build.active = false;
     } else if keys.just_pressed(KeyCode::Escape) {

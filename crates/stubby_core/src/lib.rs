@@ -32,6 +32,98 @@ pub mod keys {
 }
 pub use keys::*;
 
+/// The game's actions besides moving and looking: tools, the inventory, time
+/// (add-input-prompts). bevy_enhanced_input maps the inputs: each [`Tool`] has an action
+/// here, bound by `stubby_player::tools` to its key and its controller button
+/// ([`keys`], [`pad`]). Handlers read [`ButtonInput<Tool>`] as they read keys:
+/// `tools.just_pressed(Tool::Build)`. Hints name the actions (`stubby_ui::prompts`).
+pub mod tool {
+    use bevy::prelude::*;
+    use bevy_enhanced_input::prelude::*;
+
+    #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
+    pub enum Tool {
+        Interact,
+        Inventory,
+        Build,
+        Dismantle,
+        /// Place what the build menu picked.
+        Place,
+        Flashlight,
+        Recorder,
+        RecipeBook,
+        /// Slower and faster time.
+        Slower,
+        Faster,
+        /// At a craft bench: keep a hand craft going.
+        KeepCrafting,
+    }
+
+    macro_rules! actions {
+        ($($name:ident),*) => {$(
+            #[derive(InputAction)]
+            #[action_output(bool)]
+            pub struct $name;
+        )*};
+    }
+    actions!(
+        Interact,
+        Inventory,
+        Build,
+        Dismantle,
+        Place,
+        Flashlight,
+        Recorder,
+        RecipeBook,
+        Slower,
+        Faster,
+        KeepCrafting
+    );
+
+    /// Make [`ButtonInput<Tool>`] (once): pressed and released by the actions, its
+    /// just-pressed and just-released cleared at the end of each frame, so a test can
+    /// press a tool before an update and its systems see it.
+    pub fn add(app: &mut App) {
+        if app.world().contains_resource::<ButtonInput<Tool>>() {
+            return;
+        }
+        app.init_resource::<ButtonInput<Tool>>()
+            .add_systems(Last, |mut tools: ResMut<ButtonInput<Tool>>| tools.clear());
+    }
+}
+pub use tool::Tool;
+
+/// The controller's default buttons for the [`Tool`]s, laid out as Satisfactory does.
+pub mod pad {
+    use bevy::prelude::GamepadButton as B;
+    pub const INTERACT: B = B::West;
+    pub const INVENTORY: B = B::North;
+    pub const BUILD: B = B::LeftTrigger;
+    pub const DISMANTLE: B = B::LeftTrigger2;
+    pub const PLACE: B = B::RightTrigger2;
+    pub const FLASHLIGHT: B = B::RightTrigger;
+    pub const RECORDER: B = B::DPadUp;
+    pub const RECIPE_BOOK: B = B::Select;
+    pub const SLOWER: B = B::DPadLeft;
+    pub const FASTER: B = B::DPadRight;
+    /// At a craft bench (the screen is open, so nothing is placed).
+    pub const KEEP_CRAFTING: B = B::RightTrigger2;
+    // Movement's own actions (`stubby_player::movement`) and the menus.
+    pub const JUMP: B = B::South;
+    pub const CROUCH: B = B::East;
+    pub const SPRINT: B = B::LeftThumb;
+    pub const PAUSE: B = B::Start;
+    /// On a screen: what A and B do there.
+    pub const SELECT: B = B::South;
+    pub const BACK: B = B::East;
+}
+
+/// Something on a screen a click acts on (a menu button, a recipe, a storage box, a
+/// build tile): a controller moves focus between these and A clicks the focused one
+/// (`stubby_game::gamepad_ui`, add-gamepad-screens).
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct MenuControl;
+
 /// Full-screen HUD panels. One is open at a time; while one is, the cursor is free and
 /// the player neither moves nor looks (add-inventory-and-goals-hud D7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

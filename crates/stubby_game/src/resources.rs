@@ -49,6 +49,8 @@ pub struct CollectRequests;
 pub struct ResourceRecipesPlugin;
 impl Plugin for ResourceRecipesPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
+        stubby_ui::prompts::init_resources(app);
         if !app.is_plugin_added::<RecipesPlugin>() {
             app.add_plugins(RecipesPlugin::default());
         }
@@ -193,9 +195,9 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
                     Pickable::IGNORE,
                 ))
                 .with_children(|row| {
-                    stubby_ui::style::keycap(
+                    stubby_ui::style::keycap_hint(
                         row,
-                        &stubby_ui::style::key_name(stubby_core::INTERACT),
+                        stubby_ui::prompts::Hint(|p| p.action::<stubby_core::tool::Interact>()),
                         16.,
                     );
                     row.spawn((
@@ -230,7 +232,7 @@ fn setup(mut commands: Commands, mut images: ResMut<Assets<Image>>) {
 /// asks the plugin; `mark_collected` applies the result to the node.
 #[allow(clippy::too_many_arguments)] // Collection spans input, world transforms and the request.
 fn collect_nearby(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     catalog: Option<Res<RecipeCatalog>>,
     target: Res<stubby_core::InteractTarget>,
     mut player: ResMut<PlayerInventory>,
@@ -239,10 +241,11 @@ fn collect_nearby(
     calendar: Option<Res<super::calendar::Calendar>>,
     screens: Option<Res<stubby_core::ScreenMode>>,
     hand: Res<stubby_player::hand::Hand>,
+    prompts: stubby_ui::prompts::Prompts,
 ) {
     if screens.as_ref().is_some_and(|s| s.open.is_some())
         || target.machine().is_some()
-        || !keys.pressed(stubby_core::INTERACT)
+        || !tools.pressed(stubby_core::Tool::Interact)
         || catalog.is_none()
     {
         return;
@@ -268,7 +271,10 @@ fn collect_nearby(
         })
     });
     if sound && hand.0 != Some(stubby_player::hand::HandItem::FieldRecorder) {
-        player.feedback = "Hold up the field recorder (H) to collect sounds.".into();
+        player.feedback = format!(
+            "Hold up the field recorder ({}) to collect sounds.",
+            prompts.action::<stubby_core::tool::Recorder>()
+        );
         return;
     }
     requests.write(HarvestRequest {
@@ -358,7 +364,7 @@ fn update_collection_popup(
 }
 /// The recipe book panel (O): what the player has discovered and holds.
 fn update_hud(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     mut view: ResMut<RecipeBookView>,
     player: Res<PlayerInventory>,
     catalog: Option<Res<RecipeCatalog>>,
@@ -368,7 +374,7 @@ fn update_hud(
     let Ok((mut hud, mut visibility)) = hud.single_mut() else {
         return;
     };
-    if keys.just_pressed(stubby_core::RECIPE_BOOK) {
+    if tools.just_pressed(stubby_core::Tool::RecipeBook) {
         view.open = !view.open;
     }
     let shown = view.open && !screens.as_ref().is_some_and(|s| s.open.is_some());
@@ -479,6 +485,7 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(RecipesPlugin::default())
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .init_resource::<InteractTarget>()
             .init_resource::<stubby_player::hand::Hand>()
             .add_systems(
@@ -546,8 +553,8 @@ mod tests {
         let mut app = collection_app();
         let tree = app.world_mut().spawn(scrub_oak_node(7)).id();
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(
             app.world()
@@ -583,8 +590,8 @@ mod tests {
                 .quantity(item)
         };
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         *app.world_mut().resource_mut::<InteractTarget>() = InteractTarget::Pickup(bug);
         app.update();
         assert_eq!(held(&app, "square_wave"), 0, "no recorder: nothing taken");
@@ -623,13 +630,13 @@ mod tests {
                 .quantity("square_wave")
         };
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyF);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Dismantle);
         app.update();
         assert_eq!(squares(&app), 0);
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         assert_eq!(squares(&app), 2);
         assert!(

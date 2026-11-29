@@ -411,6 +411,7 @@ struct BeaconMeshes {
 }
 
 pub(crate) fn add(app: &mut App) {
+    stubby_core::tool::add(app);
     app.init_resource::<DiscoLight>()
         .add_systems(Update, toggle);
     // Headless apps (tests) have no renderer for the ball, its lights or its holograms.
@@ -606,11 +607,11 @@ fn setup(
 
 /// B switches the disco light on or off. Not while a screen is open.
 fn toggle(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     screens: Option<Res<ScreenMode>>,
     mut light: ResMut<DiscoLight>,
 ) {
-    if keys.just_pressed(stubby_core::FLASHLIGHT)
+    if tools.just_pressed(stubby_core::Tool::Flashlight)
         && !screens.is_some_and(|screens| screens.open.is_some())
     {
         light.0 = !light.0;
@@ -847,14 +848,17 @@ mod tests {
         let mut app = App::new();
         app.add_plugins(MinimalPlugins)
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .init_resource::<ScreenMode>()
             .init_resource::<crate::hand::Hand>();
         add(&mut app);
         let press = |app: &mut App| {
-            let mut keys = app.world_mut().resource_mut::<ButtonInput<KeyCode>>();
-            keys.release(stubby_core::FLASHLIGHT);
-            keys.clear();
-            keys.press(stubby_core::FLASHLIGHT);
+            let mut tools = app
+                .world_mut()
+                .resource_mut::<ButtonInput<stubby_core::Tool>>();
+            tools.release(stubby_core::Tool::Flashlight);
+            tools.clear();
+            tools.press(stubby_core::Tool::Flashlight);
             app.update();
         };
         let on = |app: &App| app.world().resource::<DiscoLight>().0;

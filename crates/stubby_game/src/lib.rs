@@ -10,6 +10,8 @@ pub use bevy_stubby_audio::module_ids;
 pub use stubby_world::{WorldSeed, calendar, export, prefab_presentation, world_generation};
 // The player system (stubby_player), under its old module names.
 pub use stubby_player::{controls, hand, interaction, movement};
+/// Input names and device-aware hints (the template's prompts.rs, in stubby_ui).
+pub use stubby_ui::prompts;
 #[cfg(all(feature = "dev", feature = "spatial-audio"))]
 mod audio_developer;
 pub mod build;
@@ -24,6 +26,7 @@ pub mod multiplayer;
 mod storage_screen;
 /// The multiplayer session (`stubby_net`), for the binaries.
 pub use stubby_net as net;
+pub mod gamepad_ui;
 pub mod pause_menu;
 pub mod save_sections;
 pub mod saves;
@@ -100,7 +103,12 @@ impl Plugin for DesertPlugin {
             sky_review::SkyReviewPlugin,
             goals_hub::GoalsHubPlugin,
             goal_banner::GoalBannerPlugin,
-            pause_menu::PauseMenuPlugin,
+            (
+                pause_menu::PauseMenuPlugin,
+                gamepad_ui::GamepadUiPlugin,
+                stubby_ui::prompts::PromptsPlugin,
+                PromptToolsPlugin,
+            ),
             (saves::SavesPlugin, save_sections::SaveSectionsPlugin),
             (settings::SettingsPlugin, menus::MenusPlugin),
             build::BuildPlugin,
@@ -157,5 +165,26 @@ fn capture_preview(mut commands: Commands, time: Res<Time>, mut captured: Local<
         commands
             .spawn(bevy::render::view::screenshot::Screenshot::primary_window())
             .observe(bevy::render::view::screenshot::save_to_disk(path));
+    }
+}
+
+/// Hints name the tools by their bindings (add-input-prompts): `p.action::<tool::Build>()`.
+struct PromptToolsPlugin;
+
+impl Plugin for PromptToolsPlugin {
+    fn build(&self, app: &mut App) {
+        use stubby_core::tool::*;
+        use stubby_ui::prompts::PromptsAppExt;
+        app.prompt_action::<Interact>()
+            .prompt_action::<Inventory>()
+            .prompt_action::<Build>()
+            .prompt_action::<Dismantle>()
+            .prompt_action::<Place>()
+            .prompt_action::<Flashlight>()
+            .prompt_action::<Recorder>()
+            .prompt_action::<RecipeBook>()
+            .prompt_action::<Slower>()
+            .prompt_action::<Faster>()
+            .prompt_action::<KeepCrafting>();
     }
 }

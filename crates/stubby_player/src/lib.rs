@@ -11,3 +11,4 @@ pub mod movement;
 pub mod outline;
 pub mod recorder;
 pub mod shadow;
+pub mod tools;

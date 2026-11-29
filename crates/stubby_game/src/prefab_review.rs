@@ -165,11 +165,12 @@ fn start(mut review: ResMut<Review>, mut calendar: ResMut<Calendar>) {
 fn drive(
     mut review: ResMut<Review>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut tools: ResMut<ButtonInput<stubby_core::Tool>>,
     mut camera: Query<&mut Transform, (With<Camera3d>, Without<stubby_core::HudCamera>)>,
     mut roots: Query<(&PlacedAsset, &mut AssetState)>,
     mut calendar: ResMut<Calendar>,
 ) {
-    keys.reset(KeyCode::KeyE);
+    tools.reset(stubby_core::Tool::Interact);
     keys.reset(KeyCode::Escape);
     if review.rack_busy() {
         return;
@@ -183,7 +184,7 @@ fn drive(
         return;
     }
     match review.stage {
-        0 | 3 | 5 => keys.press(KeyCode::KeyE),
+        0 | 3 | 5 => tools.press(stubby_core::Tool::Interact),
         1 => {
             for mut camera in &mut camera {
                 let target = Vec3::new(-1.2, 0.8, 4.);

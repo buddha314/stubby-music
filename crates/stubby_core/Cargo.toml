@@ -14,4 +14,6 @@ bevy.workspace = true
 # Key bindings name KeyCode.
 bevy.features = ["keyboard"]
 stubby_audio = { path = "../stubby_audio" }
+# The tools' actions (`tool`) are bevy_enhanced_input actions.
+bevy_enhanced_input.workspace = true
 serde_json = "~1.0"

@@ -319,6 +319,7 @@ fn button(parent: &mut ChildSpawnerCommands, action: Action, label: &str, size: 
             BorderColor::all(EDGE),
         ))
         .with_child(text(label, size, INK))
+        .insert(stubby_core::MenuControl)
         .observe(hover)
         .observe(unhover)
         .observe(choose);

@@ -82,6 +82,7 @@ fn start(
 fn drive(
     mut review: ResMut<Review>,
     mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut tools: ResMut<ButtonInput<stubby_core::Tool>>,
     calendar: Res<Calendar>,
     player: Res<PlayerInventory>,
     nodes: Query<&ResourceNode>,
@@ -94,6 +95,13 @@ fn drive(
         KeyCode::Backslash,
     ] {
         keys.reset(key);
+    }
+    for tool in [
+        stubby_core::Tool::Interact,
+        stubby_core::Tool::Slower,
+        stubby_core::Tool::Faster,
+    ] {
+        tools.reset(tool);
     }
     let elapsed = review.started.elapsed().as_secs_f32();
     if elapsed < review.next {
@@ -140,7 +148,13 @@ fn drive(
         _ => None,
     };
     if let Some(key) = action {
-        keys.press(key);
+        // The tools are bevy_enhanced_input actions in the game; press them as it would.
+        match key {
+            KeyCode::KeyE => tools.press(stubby_core::Tool::Interact),
+            KeyCode::BracketLeft => tools.press(stubby_core::Tool::Slower),
+            KeyCode::BracketRight => tools.press(stubby_core::Tool::Faster),
+            other => keys.press(other),
+        }
         record(
             &review,
             serde_json::json!({"event":"input", "key":format!("{key:?}"), "stage":review.stage, "real_seconds":elapsed}),

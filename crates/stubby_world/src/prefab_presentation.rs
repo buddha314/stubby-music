@@ -45,6 +45,7 @@ struct FloraProfiles {
 pub struct PrefabPresentationPlugin;
 impl Plugin for PrefabPresentationPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.register_type::<MaterialTint>()
             .register_type::<LoopClip>();
         app.add_systems(
@@ -755,7 +756,7 @@ fn seek_animations(
 #[allow(clippy::too_many_arguments, clippy::type_complexity)] // Independent ECS stores for hover state, target metadata and feedback.
 fn update_hover(
     mut hover: ResMut<HoveredAsset>,
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     cameras: Query<Entity, (With<Camera3d>, Without<stubby_core::HudCamera>)>,
     roots: Query<
         (
@@ -867,7 +868,7 @@ fn update_hover(
             label.0.clone_from(text);
         }
     }
-    if keys.just_pressed(stubby_core::INTERACT)
+    if tools.just_pressed(stubby_core::Tool::Interact)
         && let Some((entity, asset, _, _, _)) = selected
         && asset.asset != "mudpit_burbler"
     {
@@ -1250,6 +1251,7 @@ mod tests {
         let mut app = App::new();
         app.init_resource::<HoveredAsset>()
             .init_resource::<ButtonInput<KeyCode>>()
+            .init_resource::<ButtonInput<stubby_core::Tool>>()
             .add_message::<AssetHoverEvent>()
             .add_message::<AssetUsed>()
             .add_systems(Update, update_hover);
@@ -1285,8 +1287,8 @@ mod tests {
                 .is_none()
         );
         app.world_mut()
-            .resource_mut::<ButtonInput<KeyCode>>()
-            .press(KeyCode::KeyE);
+            .resource_mut::<ButtonInput<stubby_core::Tool>>()
+            .press(stubby_core::Tool::Interact);
         app.update();
         let used: Vec<_> = app
             .world_mut()

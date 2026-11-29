@@ -363,8 +363,11 @@ fn goal_band(
                 steps_bar(band, done, total);
             }
             if goal.steps.is_none() && goal.items.is_empty() && !goal.description.is_empty() {
+                // Goal text names inputs as `{build}` (add-input-prompts): filled in
+                // for the keyboard or the controller, whichever is in use.
                 band.spawn((
                     text(goal.description.clone(), 13., MUTED),
+                    crate::prompts::HintText(goal.description.clone()),
                     TextLayout::justify(Justify::Center),
                 ));
             }

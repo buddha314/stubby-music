@@ -50,7 +50,7 @@
       "version": "0.3.0",
       "upstream": "https://github.com/janhohenheim/bevy_ahoy",
       "fork": "https://github.com/buddha314/bevy_ahoy",
-      "base": "v0.3.0"
+      "base": "d978ea816ccde8f9cc06abb66e820beae5cbc7ab"
     },
     {
       "crate": "avian_pickup",

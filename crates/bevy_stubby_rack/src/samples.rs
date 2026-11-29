@@ -61,6 +61,7 @@ pub(crate) struct SamplePickerPlugin;
 
 impl Plugin for SamplePickerPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.init_resource::<SampleLibrary>()
             .init_resource::<Picker>()
             .add_observer(click_action)
@@ -74,11 +75,15 @@ impl Plugin for SamplePickerPlugin {
     }
 }
 
-fn picker_shortcuts(mut keys: ResMut<ButtonInput<KeyCode>>, mut picker: ResMut<Picker>) {
+fn picker_shortcuts(
+    mut keys: ResMut<ButtonInput<KeyCode>>,
+    mut tools: ResMut<ButtonInput<stubby_core::Tool>>,
+    mut picker: ResMut<Picker>,
+) {
     if picker.is_open() {
         // The typed E goes to search, while the rack's E shortcut is paused.
-        keys.clear_just_pressed(stubby_core::INTERACT);
-        keys.clear_just_pressed(stubby_core::RECIPE_BOOK);
+        tools.clear_just_pressed(stubby_core::Tool::Interact);
+        tools.clear_just_pressed(stubby_core::Tool::RecipeBook);
         if keys.clear_just_pressed(KeyCode::Escape) {
             picker.target = None;
         }

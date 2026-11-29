@@ -88,6 +88,7 @@ pub(crate) struct SegmentPiece {
 pub(crate) fn dismantle_input(
     time: Res<Time<Real>>,
     keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     capture: Res<LookCapture>,
     screens: Res<ScreenMode>,
     build: Res<StreamBuild>,
@@ -96,11 +97,11 @@ pub(crate) fn dismantle_input(
     mut mode: ResMut<DismantleMode>,
     mut dismantles: MessageWriter<Dismantle>,
 ) {
-    let key = stubby_core::keys::DISMANTLE;
+    let key = stubby_core::Tool::Dismantle;
     if build.active
         || screens.open.is_some()
         || keys.just_pressed(KeyCode::Escape)
-        || keys.just_pressed(stubby_core::keys::BUILD)
+        || tools.just_pressed(stubby_core::Tool::Build)
     {
         *mode = DismantleMode::default();
         return;
@@ -109,7 +110,7 @@ pub(crate) fn dismantle_input(
         mode.held = 0.;
         return;
     }
-    if keys.just_pressed(key) {
+    if tools.just_pressed(key) {
         mode.was_active = mode.active;
         mode.active = true;
         mode.held = 0.;
@@ -126,7 +127,7 @@ pub(crate) fn dismantle_input(
             DISMANTLE_REACH,
         )
     });
-    if keys.pressed(key) && !mode.fired {
+    if tools.pressed(key) && !mode.fired {
         if mode.target.is_some() {
             mode.held += time.delta_secs();
         } else {
@@ -140,7 +141,7 @@ pub(crate) fn dismantle_input(
             mode.held = 0.;
         }
     }
-    if keys.just_released(key) {
+    if tools.just_released(key) {
         // A quick tap in the mode, nothing dismantled, leaves it.
         if mode.was_active && !mode.fired && mode.held < HOLD_S * 0.5 {
             *mode = DismantleMode::default();

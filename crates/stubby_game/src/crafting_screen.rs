@@ -26,6 +26,7 @@ const REPEAT_EVERY_S: f32 = 0.2;
 pub struct CraftingScreenPlugin;
 impl Plugin for CraftingScreenPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.init_resource::<Crafting>().add_systems(
             Update,
             (count_crafts, latch, hold_to_craft, rebuild, show_bar).chain(),
@@ -144,7 +145,7 @@ fn hand_seconds(crafting: &Crafting, catalog: Option<&RecipeCatalog>) -> Option<
 
 /// Space latches a hand craft on and off while the bench is open.
 fn latch(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     screens: Res<ScreenMode>,
     catalog: Option<Res<RecipeCatalog>>,
     mut crafting: ResMut<Crafting>,
@@ -162,7 +163,9 @@ fn latch(
     {
         crafting.selected = Some(first.id.clone());
     }
-    if keys.just_pressed(KeyCode::Space) && hand_seconds(&crafting, catalog.as_deref()).is_some() {
+    if tools.just_pressed(stubby_core::Tool::KeepCrafting)
+        && hand_seconds(&crafting, catalog.as_deref()).is_some()
+    {
         crafting.latched = !crafting.latched;
         if crafting.latched {
             crafting.made = 0;
@@ -393,6 +396,7 @@ fn rebuild(
                                         MUTED,
                                     ));
                                 })
+                                .insert(stubby_core::MenuControl)
                                 .observe(toggle_filter);
                             if recipes.is_empty() {
                                 list.spawn(text("Nothing to make yet.", 14., MUTED));
@@ -433,6 +437,7 @@ fn rebuild(
                                         if can { INK } else { MUTED },
                                     ));
                                 })
+                                .insert(stubby_core::MenuControl)
                                 .observe(choose)
                                 .observe(hover)
                                 .observe(unhover);
@@ -518,6 +523,7 @@ fn rebuild(
                                             if can { AMBER } else { MUTED },
                                         ));
                                     })
+                                    .insert(stubby_core::MenuControl)
                                     .observe(press_craft);
                                     if let Some(hand) = recipe.by_hand {
                                         row.spawn(Node {
@@ -529,12 +535,18 @@ fn rebuild(
                                             |bar| {
                                                 stubby_ui::progress_bar(bar, 160., CraftBarFill);
                                                 bar.spawn(text(
-                                                    format!(
-                                                        "{} s by hand: hold CRAFT or Space",
-                                                        hand.seconds
-                                                    ),
+                                                    format!("{} s by hand", hand.seconds),
                                                     12.,
                                                     MUTED,
+                                                ));
+                                                bar.spawn((
+                                                    text("", 12., MUTED),
+                                                    stubby_ui::prompts::Hint(|p| {
+                                                        format!(
+                                                            "hold CRAFT or {}",
+                                                            p.action::<stubby_core::tool::KeepCrafting>()
+                                                        )
+                                                    }),
                                                 ));
                                             },
                                         );
@@ -555,16 +567,22 @@ fn rebuild(
                                     .with_children(|button| {
                                         button.spawn(text("PIN", 14., MUTED));
                                     })
+                                    .insert(stubby_core::MenuControl)
                                     .observe(pin)
                                     .observe(hover)
                                     .observe(unhover);
                                 });
                         });
                     });
-                window.spawn(text(
-                    "Hold CRAFT to keep making     E or Esc  close",
-                    13.,
-                    MUTED,
+                window.spawn((
+                    text("", 13., MUTED),
+                    stubby_ui::prompts::Hint(|p| {
+                        format!(
+                            "Hold CRAFT to keep making     {} or {}  close",
+                            p.action::<stubby_core::tool::Interact>(),
+                            stubby_ui::back_input(p)
+                        )
+                    }),
                 ));
             });
         });

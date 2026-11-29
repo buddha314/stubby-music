@@ -4,7 +4,7 @@
 //! (add-field-recorder), H. The disco light on B is not held: it floats beside the
 //! player whatever is in the hand (`flashlight.rs`).
 use bevy::{light::NotShadowCaster, prelude::*};
-use stubby_core::{RECORDER, ScreenMode};
+use stubby_core::ScreenMode;
 
 use crate::controls::Player;
 
@@ -16,7 +16,7 @@ pub enum HandItem {
 
 struct HandItemDef {
     item: HandItem,
-    key: KeyCode,
+    key: stubby_core::Tool,
     model: &'static str,
     /// Omar's gloves holding it, modelled in the item's frame (`add-omar-gloves-and-shadow`).
     gloves: Option<&'static str>,
@@ -25,7 +25,7 @@ struct HandItemDef {
 
 const HAND_ITEMS: &[HandItemDef] = &[HandItemDef {
     item: HandItem::FieldRecorder,
-    key: RECORDER,
+    key: stubby_core::Tool::Recorder,
     model: "equipment/field_recorder/field_recorder.glb#Scene0",
     gloves: Some("characters/omar_gloves/omar_gloves.glb#Scene0"),
     // About a forearm's length out, windguard leaning forward to where it listens.
@@ -53,6 +53,7 @@ pub(crate) struct Held(pub(crate) HandItem);
 pub struct HandPlugin;
 impl Plugin for HandPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         crate::flashlight::add(app);
         crate::recorder::add(app);
         crate::shadow::add(app);
@@ -97,12 +98,16 @@ fn attach(
 
 /// An item's key brings it up, or puts it away if it is already held. Not while a
 /// screen is open.
-fn choose(keys: Res<ButtonInput<KeyCode>>, screens: Res<ScreenMode>, mut hand: ResMut<Hand>) {
+fn choose(
+    tools: Res<ButtonInput<stubby_core::Tool>>,
+    screens: Res<ScreenMode>,
+    mut hand: ResMut<Hand>,
+) {
     if screens.open.is_some() {
         return;
     }
     for def in HAND_ITEMS {
-        if keys.just_pressed(def.key) {
+        if tools.just_pressed(def.key) {
             hand.0 = if hand.0 == Some(def.item) {
                 None
             } else {

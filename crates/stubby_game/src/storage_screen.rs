@@ -17,6 +17,7 @@ use stubby_core::MachineInteractionSet;
 pub struct StorageScreenPlugin;
 impl Plugin for StorageScreenPlugin {
     fn build(&self, app: &mut App) {
+        stubby_core::tool::add(app);
         app.add_systems(Startup, spawn).add_systems(
             Update,
             (
@@ -73,14 +74,14 @@ fn stores_interactable(
 
 /// E at a barrel opens it; E again (or Escape) closes it, as a machine's rack.
 fn open_store(
-    keys: Res<ButtonInput<KeyCode>>,
+    tools: Res<ButtonInput<stubby_core::Tool>>,
     target: Res<InteractTarget>,
     stores: Query<(), With<Store>>,
     mut prompt: ResMut<MachineInteraction>,
     mut screens: ResMut<ScreenMode>,
 ) {
     if let Some(Screen::Storage(store)) = screens.open {
-        if !stores.contains(store) || keys.just_pressed(stubby_core::INTERACT) {
+        if !stores.contains(store) || tools.just_pressed(stubby_core::Tool::Interact) {
             screens.close();
         }
         return;
@@ -93,7 +94,7 @@ fn open_store(
     };
     prompt.target = Some(store);
     prompt.prompt = PROMPT.into();
-    if keys.just_pressed(stubby_core::INTERACT) {
+    if tools.just_pressed(stubby_core::Tool::Interact) {
         screens.open = Some(Screen::Storage(store));
     }
 }
@@ -170,7 +171,16 @@ fn spawn(mut commands: Commands) {
                                 });
                         }
                     });
-                panel.spawn(text("E / Esc  close", 13., MUTED));
+                panel.spawn((
+                    text("", 13., MUTED),
+                    stubby_ui::prompts::Hint(|p| {
+                        format!(
+                            "{} / {}  close",
+                            p.action::<stubby_core::tool::Interact>(),
+                            stubby_ui::back_input(p)
+                        )
+                    }),
+                ));
             });
         });
 }
@@ -249,6 +259,7 @@ fn fill(
                         quantity: *count,
                         direction: *direction,
                     })
+                    .insert(stubby_core::MenuControl)
                     .observe(hover)
                     .observe(unhover)
                     .observe(move_box);

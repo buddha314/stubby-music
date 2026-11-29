@@ -1405,24 +1405,16 @@ fn calendar_s(app: &App) -> f64 {
 
 /// A key pressed and let go, as the keyboard sends it (`ButtonInput::press` alone is
 /// cleared before systems see it).
-fn tap(app: &mut App, key: KeyCode) {
-    use bevy::input::{
-        ButtonState,
-        keyboard::{Key, KeyboardInput},
-    };
-    for state in [ButtonState::Pressed, ButtonState::Released] {
-        app.world_mut().write_message(KeyboardInput {
-            key_code: key,
-            logical_key: Key::Unidentified(bevy::input::keyboard::NativeKey::Unidentified),
-            state,
-            text: None,
-            repeat: false,
-            window: Entity::PLACEHOLDER,
-        });
-        if state == ButtonState::Pressed {
-            app.update();
-        }
-    }
+/// Tap a tool (bevy_enhanced_input feeds these from keys and buttons in the game): down
+/// for one frame, then up.
+fn tap(app: &mut App, tool: stubby_core::Tool) {
+    app.world_mut()
+        .resource_mut::<ButtonInput<stubby_core::Tool>>()
+        .press(tool);
+    app.update();
+    app.world_mut()
+        .resource_mut::<ButtonInput<stubby_core::Tool>>()
+        .release(tool);
 }
 
 fn sim_speed(app: &App) -> f32 {
@@ -1444,7 +1436,7 @@ fn the_host_keeps_time_and_company_runs_at_one() {
         .elapsed = Duration::from_secs(3600);
     // Alone, the speed keys speed the world up (] twice: 2x, then 4x).
     for _ in 0..2 {
-        tap(&mut session.server, KeyCode::BracketRight);
+        tap(&mut session.server, stubby_core::Tool::Faster);
         session.frames(2);
     }
     assert_eq!(sim_speed(&session.server), 4., "alone, the host runs at 4x");
@@ -1478,7 +1470,7 @@ fn the_host_keeps_time_and_company_runs_at_one() {
     );
 
     // The speed keys are off in company.
-    tap(&mut session.server, KeyCode::BracketRight);
+    tap(&mut session.server, stubby_core::Tool::Faster);
     session.frames(2);
     assert_eq!(sim_speed(&session.server), 1.);
 
