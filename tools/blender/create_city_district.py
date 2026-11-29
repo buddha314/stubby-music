@@ -875,16 +875,19 @@ def write_neighbourhood(L):
     hour = CITY_SAVE["solar_hour"]
     day_hours = (hour - 6.0) % 24.0      # stubby_world::calendar::seconds_at_solar_hour
     seconds = day_hours / 12.0 * 2700.0 if day_hours < 12.0 else 2700.0 + (day_hours - 12.0) / 12.0 * 900.0
+    # The template's save file (stubby_game::saves), with stubby's sections (save_sections).
+    section = lambda data: {"version": 1, "data": data}  # noqa: E731
     save = {
-        "version": 1,
+        "format": 1,
         "name": "The City",
-        "scene": "world/asset_reviews/city_neighbourhood.bsn",
-        "seed": "42",
-        "seeded_layout": False,
-        "player": {"feet": [fx, fz + JACKDAW_LIFT, -fy], "yaw_degrees": CITY_SAVE["yaw_degrees"],
-                   "pitch_degrees": 0.0},
-        "calendar_seconds": round(seconds, 1),
         "saved_at": 0,
+        "sections": {
+            "calendar": section({"seconds": round(seconds, 1)}),
+            "player": section({"feet": [fx, fz + JACKDAW_LIFT, -fy],
+                               "yaw_degrees": CITY_SAVE["yaw_degrees"], "pitch_degrees": 0.0}),
+            "world": section({"scene": "world/asset_reviews/city_neighbourhood.bsn", "seed": "42",
+                              "seeded_layout": False}),
+        },
     }
     out = ROOT / "assets/saves/city_neighbourhood.json"
     out.parent.mkdir(parents=True, exist_ok=True)
