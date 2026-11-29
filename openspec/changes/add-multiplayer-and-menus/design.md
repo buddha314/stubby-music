@@ -88,7 +88,7 @@ for the menus; the two-machine Steam test by hand.
 
 ## Open questions (for the user)
 
-All but saves are settled (2026-11-27).
+All settled (1-5 on 2026-11-27, 6 on 2026-11-29).
 
 1. ~~Inventory~~ **Settled (user, 2026-11-27): per player, with shared storage.** Each
    player carries their own inventory; storage in the world is shared by everyone. Both
@@ -106,8 +106,16 @@ All but saves are settled (2026-11-27).
    close the clocks get and reports it.
 5. ~~Joining mid-session~~ **Settled (user, 2026-11-27): yes**, a late joiner waits
    briefly on the loading screen while the world state since the start arrives.
-6. **Saves:** a hosted world is saved by the host only (with `add-saved-settings-and-saves`
-   in the template, not yet built).
+6. ~~Saves~~ **Settled (user, 2026-11-29, after research): the host saves everyone's.**
+   A hosted world is saved by the host only, and the save keeps every player's own data
+   (pack and place) under their key: the Steam ID in a Steam session, else the id their
+   machine keeps (also their UDP client id). Players away keep theirs; each gets theirs
+   back on joining. Co-op games keep player data either with the world on the host
+   (Minecraft, Stardew Valley, Palworld) or with the character on each machine (Valheim,
+   Enshrouded, Terraria, whose servers add server-side characters against duplication);
+   with the host already deciding every change (D4), the first fits. Built in the
+   template (us-outpost-31 `add-per-player-saves`) and adopted here
+   (`save_sections.rs`: `pack`, `place`).
 
 ## Risks
 

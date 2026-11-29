@@ -28,8 +28,8 @@
 //! player's place) is a little data, not its entities. The template owns the file; games
 //! own their sections.
 //!
-//! The module asks three things of its crate, in *Glue* below: the player's data folder,
-//! the asset folder, and saving settings before a relaunch. A game that copies it in
+//! The module asks four things of its crate, in *Glue* below: the player's data folder,
+//! the asset folder, saving settings before a relaunch, and where lightyear's `PeerId` is. A game that copies it in
 //! (rather than starting from the template) changes only those.
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
@@ -71,6 +71,9 @@ fn asset_root() -> PathBuf {
 fn save_settings(commands: &mut Commands) {
     crate::settings::save_now(commands);
 }
+
+/// How the networking names a connection (lightyear's `PeerId`).
+use stubby_net::lightyear::prelude::PeerId;
 
 /// A saved game.
 #[derive(Serialize, Deserialize, Clone, Debug, PartialEq)]
@@ -377,9 +380,16 @@ struct SectionEntry {
 pub trait SavesAppExt {
     /// Save and restore `S` with every save.
     fn add_save_section<S: SaveSection>(&mut self) -> &mut Self;
+    /// Keep `S` for every player (in a shared world, the host keeps everyone's).
+    fn add_player_save_section<S: PlayerSaveSection>(&mut self) -> &mut Self;
 }
 
 impl SavesAppExt for App {
+    fn add_player_save_section<S: PlayerSaveSection>(&mut self) -> &mut Self {
+        add_player_section::<S>(self);
+        self
+    }
+
     fn add_save_section<S: SaveSection>(&mut self) -> &mut Self {
         let mut sections = self
             .world_mut()
@@ -449,17 +459,28 @@ pub fn write_slot(world: &mut World, slot: &str) -> Result<PathBuf, String> {
     Ok(path)
 }
 
-/// Saves: the sections' registry, and restoring a save the game started in.
+/// Saves: the sections' registries, restoring a save the game started in, and giving
+/// each player their own data when they arrive.
 pub struct SavesPlugin;
 
 impl Plugin for SavesPlugin {
     fn build(&self, app: &mut App) {
-        app.init_resource::<SaveSections>().add_systems(
-            Update,
-            restore_pending
-                .in_set(RestoreSave)
-                .run_if(resource_exists::<PendingLoad>),
-        );
+        app.init_resource::<SaveSections>()
+            .init_resource::<PlayerSections>()
+            .init_resource::<SavedPlayers>()
+            .add_save_section::<PlayersSection>()
+            .add_systems(
+                Update,
+                (
+                    (
+                        restore_pending.run_if(resource_exists::<PendingLoad>),
+                        restore_players.run_if(not(resource_exists::<PendingLoad>)),
+                    )
+                        .chain()
+                        .in_set(RestoreSave),
+                    snapshot_now_and_then,
+                ),
+            );
     }
 }
 
@@ -470,6 +491,298 @@ fn restore_pending(world: &mut World) {
     };
     restore(world, &save);
     info!("Opened the save {:?}", save.name);
+}
+
+// --- Every player's own data (add-per-player-saves) --- //
+
+/// Whose a player is, the same in every session and on either transport: their Steam ID
+/// when Steam is running, otherwise the id this machine keeps ([`local_player_id`]). The
+/// host's own player is keyed like anyone else's, never as "the host", so the world can
+/// later be hosted by someone else.
+#[derive(Component, Clone, Copy, Debug, PartialEq, Eq, Hash, PartialOrd, Ord)]
+pub struct PlayerKey(pub u64);
+
+/// This player has been given their saved data back (or had none). Only such players are
+/// written to a save: one who just arrived must not overwrite their entry with a fresh
+/// start before it is restored.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct PlayerRestored;
+
+/// A player whose key is already in the world (the same person twice, as two copies of
+/// the game on one machine over UDP), or who has none: played, but not saved.
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct NotSaved;
+
+/// This machine's own player's key: its Steam ID in a Steam session (`steam_id`), else
+/// the id this machine keeps. Never a fixed "host" value (design D2).
+pub fn own_player_key(steam_id: Option<u64>) -> PlayerKey {
+    PlayerKey(steam_id.unwrap_or_else(local_player_id))
+}
+
+/// A remote player's key, from how they connected: their Steam ID over Steam, the id
+/// their machine keeps (their netcode client id) over UDP.
+pub fn player_key_of(peer: PeerId) -> Option<PlayerKey> {
+    match peer {
+        PeerId::Steam(id) | PeerId::Netcode(id) => Some(PlayerKey(id)),
+        _ => None,
+    }
+}
+
+/// Key one player of this machine's world (single player, or the host's; a joined
+/// client keys nobody: the host saves). `own`: this machine's player, keyed `own_key`;
+/// else by their connection, `peer`. The host's own connection (`PeerId::Local`) waits
+/// until the game knows it as `own`. A key already in `taken` plays unsaved, with a
+/// warning. Each game calls this from a small system that knows its player entities.
+pub fn key_player(
+    commands: &mut Commands,
+    player: Entity,
+    own: bool,
+    peer: Option<PeerId>,
+    own_key: PlayerKey,
+    taken: &mut Vec<PlayerKey>,
+) {
+    let key = match peer {
+        _ if own => Some(own_key),
+        Some(PeerId::Local(_)) => return,
+        Some(peer) => player_key_of(peer),
+        None => None,
+    };
+    let Some(key) = key else {
+        commands.entity(player).insert(NotSaved);
+        return;
+    };
+    if taken.contains(&key) {
+        warn!(
+            "Player {:x} is already here (the same person twice?): this one is not saved",
+            key.0
+        );
+        commands.entity(player).insert(NotSaved);
+        return;
+    }
+    taken.push(key);
+    commands.entity(player).insert(key);
+}
+
+/// The id this machine keeps for its player when Steam is not running: made once, in the
+/// player's data folder (`player-id`). Over UDP it is the netcode client id, so the host
+/// knows the same player next session.
+pub fn local_player_id() -> u64 {
+    static ID: OnceLock<u64> = OnceLock::new();
+    *ID.get_or_init(|| {
+        let Some(path) = data_dir().map(|dir| dir.join("player-id")) else {
+            return fresh_id();
+        };
+        if let Ok(text) = std::fs::read_to_string(&path) {
+            match u64::from_str_radix(text.trim(), 16) {
+                Ok(id) if id != 0 => return id,
+                _ => set_aside(&path, "not a player id"),
+            }
+        }
+        let id = fresh_id();
+        let written = path
+            .parent()
+            .map_or(Ok(()), std::fs::create_dir_all)
+            .and_then(|()| std::fs::write(&path, format!("{id:016x}\n")));
+        if let Err(error) = written {
+            warn!(
+                "Could not keep this player's id in {}: {error}",
+                path.display()
+            );
+        }
+        id
+    })
+}
+
+fn fresh_id() -> u64 {
+    use std::hash::{BuildHasher, RandomState};
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_nanos());
+    RandomState::new()
+        .hash_one((std::process::id(), now))
+        .max(1)
+}
+
+/// Something a game keeps for each player: in a shared world, the host saves it for
+/// everyone, and gives it back to each player when they join. Register it with
+/// [`SavesAppExt::add_player_save_section`].
+pub trait PlayerSaveSection: 'static {
+    /// Its key within a player's entry (`place`, `inventory`).
+    const KEY: &'static str;
+    /// Raise it when [`Self::Data`] changes, and teach [`Self::migrate`] the step.
+    const VERSION: u32;
+    type Data: Serialize + DeserializeOwned;
+    /// What to keep for `player` (an entity with a [`PlayerKey`]); `None`: nothing.
+    fn save(world: &mut World, player: Entity) -> Option<Self::Data>;
+    /// Give it back to `player`, once they stand in the world.
+    fn restore(world: &mut World, player: Entity, data: Self::Data);
+    /// Data written at version `from`, brought to `from + 1`.
+    fn migrate(from: u32, data: Value) -> Result<Value, String> {
+        let _ = data;
+        Err(format!("{}: no migration from version {from}", Self::KEY))
+    }
+}
+
+/// Every player's saved entry, by key: what the opened save held, kept up to date from
+/// the players present. Players who are away keep theirs.
+#[derive(Resource, Clone, Debug, Default, PartialEq)]
+pub struct SavedPlayers(pub BTreeMap<u64, BTreeMap<String, SavedSection>>);
+
+/// Every registered per-player section.
+#[derive(Resource, Default)]
+pub struct PlayerSections(Vec<PlayerSectionEntry>);
+
+struct PlayerSectionEntry {
+    key: &'static str,
+    save: fn(&mut World, Entity) -> Result<Option<SavedSection>, String>,
+    restore: fn(&mut World, Entity, &SavedSection) -> Result<(), String>,
+}
+
+/// Data saved at `saved.version`, brought to `now` by `migrate`.
+fn migrate_to(
+    key: &str,
+    now: u32,
+    saved: &SavedSection,
+    migrate: fn(u32, Value) -> Result<Value, String>,
+) -> Result<Value, String> {
+    if saved.version > now {
+        return Err(format!(
+            "{key}: saved at version {}, newer than this game's {now}",
+            saved.version
+        ));
+    }
+    let mut data = saved.data.clone();
+    for from in saved.version..now {
+        data = migrate(from, data)?;
+    }
+    Ok(data)
+}
+
+fn add_player_section<S: PlayerSaveSection>(app: &mut App) {
+    let mut sections = app
+        .world_mut()
+        .get_resource_or_insert_with(PlayerSections::default);
+    if sections.0.iter().any(|entry| entry.key == S::KEY) {
+        return;
+    }
+    sections.0.push(PlayerSectionEntry {
+        key: S::KEY,
+        save: |world, player| {
+            let Some(data) = S::save(world, player) else {
+                return Ok(None);
+            };
+            Ok(Some(SavedSection {
+                version: S::VERSION,
+                data: serde_json::to_value(&data).map_err(|e| format!("{}: {e}", S::KEY))?,
+            }))
+        },
+        restore: |world, player, saved| {
+            let data = migrate_to(S::KEY, S::VERSION, saved, S::migrate)?;
+            let data = serde_json::from_value(data).map_err(|e| format!("{}: {e}", S::KEY))?;
+            S::restore(world, player, data);
+            Ok(())
+        },
+    });
+}
+
+/// Bring [`SavedPlayers`] up to date from every player present (and restored).
+pub fn snapshot_players(world: &mut World) {
+    let entries: Vec<_> = world
+        .get_resource::<PlayerSections>()
+        .map(|s| s.0.iter().map(|e| (e.key, e.save)).collect())
+        .unwrap_or_default();
+    let mut players = world.query_filtered::<(Entity, &PlayerKey), With<PlayerRestored>>();
+    let players: Vec<(Entity, PlayerKey)> = players.iter(world).map(|(e, k)| (e, *k)).collect();
+    for (player, key) in players {
+        let mut entry = BTreeMap::new();
+        for (section, take) in &entries {
+            match take(world, player) {
+                Ok(Some(saved)) => {
+                    entry.insert((*section).to_owned(), saved);
+                }
+                Ok(None) => {}
+                Err(error) => error!("Player {:x}'s {section} could not be saved: {error}", key.0),
+            }
+        }
+        let mut saved = world.get_resource_or_insert_with(SavedPlayers::default);
+        // Sections this build does not save stay as they were.
+        saved.0.entry(key.0).or_default().extend(entry);
+    }
+}
+
+/// The section `players`: every player's entry, by key.
+pub struct PlayersSection;
+
+impl SaveSection for PlayersSection {
+    const KEY: &'static str = "players";
+    const VERSION: u32 = 1;
+    type Data = BTreeMap<u64, BTreeMap<String, SavedSection>>;
+
+    fn save(world: &mut World) -> Option<Self::Data> {
+        snapshot_players(world);
+        let saved = world.get_resource::<SavedPlayers>()?;
+        (!saved.0.is_empty()).then(|| saved.0.clone())
+    }
+
+    /// Players present are given theirs again (once the save is restored).
+    fn restore(world: &mut World, data: Self::Data) {
+        world.insert_resource(SavedPlayers(data));
+        let mut restored = world.query_filtered::<Entity, With<PlayerRestored>>();
+        let restored: Vec<Entity> = restored.iter(world).collect();
+        for player in restored {
+            world.entity_mut(player).remove::<PlayerRestored>();
+        }
+    }
+}
+
+/// Give each player who has arrived (a key, not yet restored) their saved entry; a new
+/// player has none and starts fresh.
+fn restore_players(world: &mut World) {
+    let mut arrived = world.query_filtered::<(Entity, &PlayerKey), Without<PlayerRestored>>();
+    let arrived: Vec<(Entity, PlayerKey)> = arrived.iter(world).map(|(e, k)| (e, *k)).collect();
+    if arrived.is_empty() {
+        return;
+    }
+    let entries: Vec<_> = world
+        .get_resource::<PlayerSections>()
+        .map(|s| s.0.iter().map(|e| (e.key, e.restore)).collect())
+        .unwrap_or_default();
+    for (player, key) in arrived {
+        let entry = world
+            .get_resource::<SavedPlayers>()
+            .and_then(|saved| saved.0.get(&key.0).cloned());
+        if let Some(entry) = &entry {
+            for (section, put) in &entries {
+                if let Some(saved) = entry.get(*section)
+                    && let Err(error) = put(world, player, saved)
+                {
+                    error!(
+                        "Player {:x}'s {section} could not be restored: {error}",
+                        key.0
+                    );
+                }
+            }
+            info!("Player {:x} is back: restored their saved data", key.0);
+        }
+        world.entity_mut(player).insert(PlayerRestored);
+    }
+}
+
+/// How often the players present are copied into [`SavedPlayers`], so one who leaves
+/// (their body goes with their connection) keeps nearly all of it.
+pub const SNAPSHOT_SECONDS: f32 = 5.0;
+
+fn snapshot_now_and_then(world: &mut World, mut last: Local<f32>) {
+    let Some(now) = world
+        .get_resource::<Time<Real>>()
+        .map(|time| time.elapsed_secs())
+    else {
+        return;
+    };
+    if now - *last >= SNAPSHOT_SECONDS {
+        *last = now;
+        snapshot_players(world);
+    }
 }
 
 #[cfg(test)]

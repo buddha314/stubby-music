@@ -165,9 +165,13 @@ impl Plugin for SessionPlugin {
                 });
             }
             NetMode::Join { server } => {
-                app.add_systems(Startup, move |mut commands: Commands| {
-                    join(&mut commands, server, random_client_id());
-                });
+                app.add_systems(
+                    Startup,
+                    move |id: Option<Res<ClientId>>, mut commands: Commands| {
+                        let id = id.map_or_else(random_client_id, |id| id.0);
+                        join(&mut commands, server, id);
+                    },
+                );
             }
             _ => {}
         }
@@ -531,6 +535,12 @@ pub fn client_endpoint(server: SocketAddr, client_id: u64) -> impl Bundle {
         .expect("netcode client config"),
     )
 }
+
+/// The id this player joins a UDP session with, when the game keeps one: the host knows
+/// the same player by it next session (the game's saves, add-per-player-saves). Without
+/// it, a random id for this run.
+#[derive(Resource, Clone, Copy, Debug)]
+pub struct ClientId(pub u64);
 
 /// A client id for this run. netcode only needs it to be unique in the session.
 pub fn random_client_id() -> u64 {

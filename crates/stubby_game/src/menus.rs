@@ -612,7 +612,7 @@ fn choose(
                 match stubby_net::parse_server(&typed) {
                     Ok(server) => {
                         info!("Joining {server}");
-                        stubby_net::join(&mut commands, server, stubby_net::random_client_id());
+                        stubby_net::join(&mut commands, server, crate::saves::local_player_id());
                         notice.0.clear();
                         screens.close();
                     }
