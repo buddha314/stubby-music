@@ -20,7 +20,7 @@
 //!   scene is up and the player stands in it ([`PendingLoad`]; the [`RestoreSave`] set
 //!   waits for whatever the game says is ready, the template's for its player).
 //! - The main menu's Continue relaunches into the newest save ([`newest`],
-//!   [`relaunch_into`]); the pause menu's Save game writes `quicksave`
+//!   [`relaunch_into`]), and Host saved game relaunches hosting it ([`OpenAs`]); the pause menu's Save game writes `quicksave`
 //!   ([`write_slot`]). In a shared world only the host saves.
 //!
 //! Why not an ECS snapshot crate (moonshine-save, say): a snapshot of reflected entities
@@ -334,20 +334,49 @@ fn set_aside(path: &Path, why: &str) {
     }
 }
 
-/// Relaunch the game into a save: the sure way to start a different world (as leaving a
-/// session restarts). Under the editor's Play it just says so.
-pub fn relaunch_into(path: &Path, exit: &mut MessageWriter<AppExit>, commands: &mut Commands) {
+/// How a saved world is opened: played alone, or hosted so friends come back to it (the
+/// host keeps every player's own data; add-per-player-saves).
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum OpenAs {
+    /// Single player (Continue).
+    Alone,
+    /// Hosted over UDP on `port` (friends join its address).
+    Host { port: u16 },
+    /// Hosted in a Steam lobby (friends join from an invite).
+    SteamHost,
+}
+
+impl OpenAs {
+    /// The launch arguments that open `path` this way.
+    pub fn args(self, path: &Path) -> Vec<String> {
+        let mut args = vec![format!("--load={}", path.display())];
+        match self {
+            OpenAs::Alone => {}
+            OpenAs::Host { port } => args.extend(["--host".into(), port.to_string()]),
+            OpenAs::SteamHost => args.push("--steam-host".into()),
+        }
+        args
+    }
+}
+
+/// Relaunch the game into a save, alone or hosting it: the sure way to start a different
+/// world (as leaving a session restarts). Under the editor's Play it just says so.
+pub fn relaunch_into(
+    path: &Path,
+    open_as: OpenAs,
+    exit: &mut MessageWriter<AppExit>,
+    commands: &mut Commands,
+) {
     save_settings(commands);
+    let args = open_as.args(path);
     if std::env::var_os("JACKDAW_PIE").is_some() {
         info!(
-            "Continue: run the game with --load={} (the editor's Play starts afresh)",
-            path.display()
+            "Run the game with {} to open the save (the editor's Play starts afresh)",
+            args.join(" ")
         );
-    } else if let Err(error) = std::env::current_exe().and_then(|exe| {
-        std::process::Command::new(exe)
-            .arg(format!("--load={}", path.display()))
-            .spawn()
-    }) {
+    } else if let Err(error) =
+        std::env::current_exe().and_then(|exe| std::process::Command::new(exe).args(&args).spawn())
+    {
         error!("Could not open the save {}: {error}", path.display());
         return;
     }
@@ -980,6 +1009,20 @@ mod tests {
             Err(LoadError::Newer(_))
         ));
         std::fs::remove_dir_all(dir).ok();
+    }
+
+    #[test]
+    fn a_save_opens_alone_or_hosted() {
+        let path = Path::new("/saves/quicksave.json");
+        assert_eq!(OpenAs::Alone.args(path), ["--load=/saves/quicksave.json"]);
+        assert_eq!(
+            OpenAs::Host { port: 5888 }.args(path),
+            ["--load=/saves/quicksave.json", "--host", "5888"]
+        );
+        assert_eq!(
+            OpenAs::SteamHost.args(path),
+            ["--load=/saves/quicksave.json", "--steam-host"]
+        );
     }
 
     #[test]

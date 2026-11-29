@@ -207,6 +207,10 @@ fn show_notice(notice: Res<Notice>, mut lines: Query<&mut Text, With<MenuNotice>
 enum Action {
     BackToMenu,
     Continue,
+    /// Host the newest save over UDP, so friends come back to their own.
+    HostSaved,
+    /// Host the newest save in a Steam lobby.
+    HostSavedSteam,
     Play,
     Host,
     HostSteam,
@@ -373,6 +377,14 @@ fn spawn_main_menu(mut commands: Commands) {
                 column,
                 Action::Continue,
                 &format!("Continue: {}", save.name),
+                20.,
+            );
+            // Friends who played in it come back to their own (add-per-player-saves).
+            button(column, Action::HostSaved, "Host Saved Game", 20.);
+            button(
+                column,
+                Action::HostSavedSteam,
+                "Host Saved Game on Steam",
                 20.,
             );
         }
@@ -590,7 +602,28 @@ fn choose(
                     save.name,
                     path.display()
                 );
-                crate::saves::relaunch_into(&path, &mut exit, &mut commands);
+                crate::saves::relaunch_into(
+                    &path,
+                    crate::saves::OpenAs::Alone,
+                    &mut exit,
+                    &mut commands,
+                );
+            }
+        }
+        Action::HostSaved | Action::HostSavedSteam if on(Screen::MainMenu) => {
+            let open_as = if action == Action::HostSaved {
+                crate::saves::OpenAs::Host {
+                    port: stubby_core::multiplayer::DEFAULT_PORT,
+                }
+            } else if steam.is_some() {
+                crate::saves::OpenAs::SteamHost
+            } else {
+                notice.0 = "Steam is not running here.".into();
+                return;
+            };
+            if let Some((path, save)) = crate::saves::newest() {
+                info!("Opening {:?} as {open_as:?}", save.name);
+                crate::saves::relaunch_into(&path, open_as, &mut exit, &mut commands);
             }
         }
         Action::Play if on(Screen::MainMenu) => {
