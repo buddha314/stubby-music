@@ -222,29 +222,9 @@ impl Plugin for PhysicsReplicationPlugin {
             },
             ..default()
         });
-        // lightyear restores Position on rollback, but with `sync_to_transform` each physics
-        // tick starts by importing Transform, which a rollback leaves stale (found in the
-        // template, 2026-11-27).
-        app.add_systems(
-            FixedPreUpdate,
-            transform_follows_position.after(PredictionSystems::SnapToConfirmed),
-        );
-    }
-}
-
-/// At the start of every tick, put each body's Transform where its Position is. Normally
-/// they already agree; after a rollback restores (or snaps) Position, this keeps the stale
-/// Transform from overwriting it on the first replayed tick.
-fn transform_follows_position(
-    mut bodies: Query<(&Position, &Rotation, &mut Transform), (With<RigidBody>, Without<ChildOf>)>,
-) {
-    for (position, rotation, mut transform) in &mut bodies {
-        if transform.translation != position.0 {
-            transform.translation = position.0;
-        }
-        if transform.rotation != rotation.0 {
-            transform.rotation = rotation.0;
-        }
+        // A rollback restores Position but not Transform, which `sync_to_transform` then
+        // imports: our lightyear fork re-syncs Transform after the restore (its
+        // `bevy-main-base`; the template's net tests cover it). This game once worked around it.
     }
 }
 

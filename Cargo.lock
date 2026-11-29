@@ -5745,7 +5745,7 @@ dependencies = [
 [[package]]
 name = "lightyear"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "bevy_app 0.20.0-dev",
@@ -5794,7 +5794,7 @@ dependencies = [
 [[package]]
 name = "lightyear_aeronet"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "bevy_app 0.20.0-dev",
@@ -5808,7 +5808,7 @@ dependencies = [
 [[package]]
 name = "lightyear_avian2d"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "arrayvec",
  "avian2d",
@@ -5833,7 +5833,7 @@ dependencies = [
 [[package]]
 name = "lightyear_avian3d"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "avian3d",
  "bevy_app 0.20.0-dev",
@@ -5857,7 +5857,7 @@ dependencies = [
 [[package]]
 name = "lightyear_connection"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -5876,7 +5876,7 @@ dependencies = [
 [[package]]
 name = "lightyear_core"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_derive 0.20.0-dev",
@@ -5897,7 +5897,7 @@ dependencies = [
 [[package]]
 name = "lightyear_crossbeam"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "bevy_app 0.20.0-dev",
@@ -5912,7 +5912,7 @@ dependencies = [
 [[package]]
 name = "lightyear_deterministic_replication"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -5935,7 +5935,7 @@ dependencies = [
 [[package]]
 name = "lightyear_frame_interpolation"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_curve",
@@ -5956,7 +5956,7 @@ dependencies = [
 [[package]]
 name = "lightyear_inputs"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -5980,7 +5980,7 @@ dependencies = [
 [[package]]
 name = "lightyear_inputs_bei"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6002,7 +6002,7 @@ dependencies = [
 [[package]]
 name = "lightyear_inputs_leafwing"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_derive 0.20.0-dev",
@@ -6023,7 +6023,7 @@ dependencies = [
 [[package]]
 name = "lightyear_inputs_native"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_derive 0.20.0-dev",
@@ -6038,7 +6038,7 @@ dependencies = [
 [[package]]
 name = "lightyear_interpolation"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_curve",
@@ -6066,7 +6066,7 @@ dependencies = [
 [[package]]
 name = "lightyear_link"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6082,7 +6082,7 @@ dependencies = [
 [[package]]
 name = "lightyear_messages"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6104,7 +6104,7 @@ dependencies = [
 [[package]]
 name = "lightyear_metrics"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_color",
@@ -6123,7 +6123,7 @@ dependencies = [
 [[package]]
 name = "lightyear_netcode"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "bevy_app 0.20.0-dev",
@@ -6148,7 +6148,7 @@ dependencies = [
 [[package]]
 name = "lightyear_p2p"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6170,7 +6170,7 @@ dependencies = [
 [[package]]
 name = "lightyear_prediction"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_curve",
@@ -6202,7 +6202,7 @@ dependencies = [
 [[package]]
 name = "lightyear_raw_connection"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "bevy_app 0.20.0-dev",
@@ -6217,7 +6217,7 @@ dependencies = [
 [[package]]
 name = "lightyear_replication"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "avian2d",
  "avian3d",
@@ -6254,7 +6254,7 @@ dependencies = [
 [[package]]
 name = "lightyear_serde"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_derive 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6275,7 +6275,7 @@ dependencies = [
 [[package]]
 name = "lightyear_steam"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "aeronet_steam",
@@ -6292,7 +6292,7 @@ dependencies = [
 [[package]]
 name = "lightyear_sync"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_derive 0.20.0-dev",
@@ -6315,7 +6315,7 @@ dependencies = [
 [[package]]
 name = "lightyear_tools"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_color",
@@ -6344,7 +6344,7 @@ dependencies = [
 [[package]]
 name = "lightyear_transport"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6372,7 +6372,7 @@ dependencies = [
 [[package]]
 name = "lightyear_udp"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "bevy_app 0.20.0-dev",
@@ -6389,7 +6389,7 @@ dependencies = [
 [[package]]
 name = "lightyear_utils"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_ecs 0.20.0-dev",
  "bevy_platform 0.20.0-dev",
@@ -6404,7 +6404,7 @@ dependencies = [
 [[package]]
 name = "lightyear_web"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "bevy_app 0.20.0-dev",
  "bevy_ecs 0.20.0-dev",
@@ -6416,7 +6416,7 @@ dependencies = [
 [[package]]
 name = "lightyear_websocket"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "aeronet_websocket",
@@ -6433,7 +6433,7 @@ dependencies = [
 [[package]]
 name = "lightyear_webtransport"
 version = "0.31.0"
-source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#32607af8fdbf14ffdb409fdbcf70516bd468a591"
+source = "git+https://github.com/buddha314/lightyear?branch=bevy-main#fa7dcd93f00c1281a8789a82d7ce21147674231f"
 dependencies = [
  "aeronet_io",
  "aeronet_webtransport",
