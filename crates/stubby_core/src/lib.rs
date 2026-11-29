@@ -32,6 +32,12 @@ pub mod keys {
 }
 pub use keys::*;
 
+/// Something on a screen a click acts on (a menu button, a recipe, a storage box, a
+/// build tile): a controller moves focus between these and A clicks the focused one
+/// (`stubby_game::gamepad_ui`, add-gamepad-screens).
+#[derive(Component, Clone, Copy, Debug, Default)]
+pub struct MenuControl;
+
 /// Full-screen HUD panels. One is open at a time; while one is, the cursor is free and
 /// the player neither moves nor looks (add-inventory-and-goals-hud D7).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]

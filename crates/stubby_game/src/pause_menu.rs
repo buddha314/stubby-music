@@ -193,7 +193,11 @@ fn spawn(mut commands: Commands) {
                     } else {
                         button.with_child(text(label, 20., INK));
                     }
-                    button.observe(hover).observe(unhover).observe(choose);
+                    button
+                        .insert(stubby_core::MenuControl)
+                        .observe(hover)
+                        .observe(unhover)
+                        .observe(choose);
                     if choice == Choice::Save {
                         panel.spawn((HostSaves, text("The host saves this world.", 14., MUTED)));
                     }

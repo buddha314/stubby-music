@@ -171,7 +171,10 @@ fn spawn_menu(
                                 tile.spawn(text(buildable.name.clone(), 17., INK));
                                 tile.spawn(text(cost, 13., MUTED));
                             });
-                            tile.observe(hover).observe(unhover).observe(choose);
+                            tile.insert(stubby_core::MenuControl)
+                                .observe(hover)
+                                .observe(unhover)
+                                .observe(choose);
                         }
                     });
                 panel.spawn(text("Q or Esc  close", 13., MUTED));

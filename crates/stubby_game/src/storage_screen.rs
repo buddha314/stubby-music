@@ -249,6 +249,7 @@ fn fill(
                         quantity: *count,
                         direction: *direction,
                     })
+                    .insert(stubby_core::MenuControl)
                     .observe(hover)
                     .observe(unhover)
                     .observe(move_box);

@@ -24,6 +24,7 @@ pub mod multiplayer;
 mod storage_screen;
 /// The multiplayer session (`stubby_net`), for the binaries.
 pub use stubby_net as net;
+pub mod gamepad_ui;
 pub mod pause_menu;
 pub mod save_sections;
 pub mod saves;
@@ -100,7 +101,7 @@ impl Plugin for DesertPlugin {
             sky_review::SkyReviewPlugin,
             goals_hub::GoalsHubPlugin,
             goal_banner::GoalBannerPlugin,
-            pause_menu::PauseMenuPlugin,
+            (pause_menu::PauseMenuPlugin, gamepad_ui::GamepadUiPlugin),
             (saves::SavesPlugin, save_sections::SaveSectionsPlugin),
             (settings::SettingsPlugin, menus::MenusPlugin),
             build::BuildPlugin,

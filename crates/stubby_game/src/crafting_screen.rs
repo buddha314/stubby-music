@@ -393,6 +393,7 @@ fn rebuild(
                                         MUTED,
                                     ));
                                 })
+                                .insert(stubby_core::MenuControl)
                                 .observe(toggle_filter);
                             if recipes.is_empty() {
                                 list.spawn(text("Nothing to make yet.", 14., MUTED));
@@ -433,6 +434,7 @@ fn rebuild(
                                         if can { INK } else { MUTED },
                                     ));
                                 })
+                                .insert(stubby_core::MenuControl)
                                 .observe(choose)
                                 .observe(hover)
                                 .observe(unhover);
@@ -518,6 +520,7 @@ fn rebuild(
                                             if can { AMBER } else { MUTED },
                                         ));
                                     })
+                                    .insert(stubby_core::MenuControl)
                                     .observe(press_craft);
                                     if let Some(hand) = recipe.by_hand {
                                         row.spawn(Node {
@@ -555,6 +558,7 @@ fn rebuild(
                                     .with_children(|button| {
                                         button.spawn(text("PIN", 14., MUTED));
                                     })
+                                    .insert(stubby_core::MenuControl)
                                     .observe(pin)
                                     .observe(hover)
                                     .observe(unhover);
