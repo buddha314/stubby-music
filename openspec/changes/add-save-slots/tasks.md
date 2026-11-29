@@ -20,3 +20,4 @@
 - [ ] 3.1 Save laid streams, racks, goals and world time's checkpoints. (Inventory done: every player's pack, single player included, is a per-player section since 2026-11-29; see 3.3.)
 - [x] 3.3 (claimed: Claude) Every player's own in a shared world (template `add-per-player-saves`): the host keeps each player's pack and place by key; a returning friend gets theirs, a newcomer starts fresh. Test `a_returning_friend_finds_their_pack_and_place`; checked with two UDP processes, the host reopening its save with `--load=quicksave --host`. 2026-11-29.
 - [ ] 3.2 A load screen listing every save.
+- [x] 3.4 (claimed: Claude) Main menu Host Saved Game / Host Saved Game on Steam: host the newest save (template `saves::OpenAs`). Checked by clicking it in the game: it relaunched with `--load=<newest> --host 5888`. 2026-11-29.
