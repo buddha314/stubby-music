@@ -171,6 +171,7 @@ impl Session {
                 MusicPlugin,
                 // The pause menu, the lobby in a session (6.1).
                 stubby_game::pause_menu::PauseMenuPlugin,
+                stubby_game::multiplayer::growth::GrowthPlugin,
             ),
             // The stream tools, which lay locally unless the host decides.
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
@@ -206,6 +207,7 @@ impl Session {
                 MusicPlugin,
                 // The pause menu, the lobby in a session (6.1).
                 stubby_game::pause_menu::PauseMenuPlugin,
+                stubby_game::multiplayer::growth::GrowthPlugin,
             ),
             // The stream tools, which lay locally unless the host decides.
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
@@ -1908,4 +1910,45 @@ fn a_join_nobody_answers_says_so() {
         "{:?}",
         ended(&nobody.clients[b])
     );
+}
+
+/// A grown tree, on one peer.
+fn spawn_oak(app: &mut App, growth: f32) {
+    app.world_mut().spawn((
+        PlacedAsset {
+            asset: "scrub_oak_0".into(),
+            model: String::new(),
+            instance: "scrub_oak_0-7".into(),
+        },
+        stubby_core::AssetState {
+            growth,
+            ..default()
+        },
+        Transform::default(),
+    ));
+}
+
+fn oak_growth(app: &mut App) -> f32 {
+    let world = app.world_mut();
+    world
+        .query::<(&PlacedAsset, &stubby_core::AssetState)>()
+        .iter(world)
+        .find(|(p, _)| p.instance == "scrub_oak_0-7")
+        .map(|(_, s)| s.growth)
+        .unwrap()
+}
+
+/// A late joiner finds trees as grown as the host has them (6.3): growth builds up on the
+/// host's clock, and the host's is the world's.
+#[test]
+fn a_late_joiner_finds_the_trees_grown() {
+    let mut session = Session::new(false);
+    spawn_oak(&mut session.server, 0.7);
+    session.seconds(1.5);
+    let late = session.join(None);
+    joined(&mut session, late);
+    spawn_oak(&mut session.clients[late], 0.);
+    session.until(3.0, "the grown oak at the late joiner", |s| {
+        (oak_growth(&mut s.clients[late]) - 0.7).abs() < 0.01
+    });
 }

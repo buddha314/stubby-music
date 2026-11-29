@@ -14,6 +14,7 @@
 
 pub mod building;
 pub mod collecting;
+pub mod growth;
 pub mod inventory;
 pub mod joining;
 pub mod music;
@@ -69,6 +70,7 @@ impl Plugin for MultiplayerPlugin {
                 joining::JoiningPlugin,
                 music::MusicPlugin,
                 steam::SteamPlugin,
+                growth::GrowthPlugin,
             ))
             .add_systems(
                 Update,

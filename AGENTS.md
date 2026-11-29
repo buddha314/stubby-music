@@ -936,15 +936,40 @@ sensors (interaction markers) never block. Tune ahoy with `movement::tune`, neve
 replacing `CharacterController` (ahoy keeps its own filter state in it).
 
 **Multiplayer** (`add-multiplayer-and-menus`, ported from the us-outpost-31 template): a host
-runs lightyear's server and its own client; others join (`--host [PORT]`, `--join ADDR`, the
-main menu's Host, the editor's Host/Join runs; every peer must use the same `--seed` until
-2.5 sends it). `stubby_net` is the session (a service: systems never import lightyear);
-`stubby_game::multiplayer` registers what is replicated and spawns players' bodies. Rules for
-anything new that changes the world: the host decides (clients ask); one-off effects skip
-rollback replays (`stubby_net::Replaying`); add a two-peer test to
-`crates/stubby_game/tests/net.rs`; change `stubby_core::multiplayer::PROTOCOL_ID` when what is
-replicated or sent changes. An action with no keys is sent only with lightyear's
-`InputMarker` (`multiplayer::send_look`).
+runs lightyear's server and its own client; others join over UDP (`--host [PORT]`, `--join
+ADDR`, the menu's Host a Game and Join) or Steam (`--steam-host`, `--steam`, invites, the
+menu's Host on Steam). The host's world configuration reaches every client (a different one
+restarts and rejoins). `stubby_net` is the session (a service: systems never import
+lightyear); `stubby_game::multiplayer` is the glue, one module per shared thing (collecting,
+inventory, building, streams, racks, time, growth, music, joining, steam). **Rules for
+anything new that a player can change or that builds up over time:**
+
+- **The host decides.** A change is a request: applied here, or sent to the host when
+  `stubby_core::DecidedElsewhere` is present (the system that would apply it stands aside),
+  which checks it (reach, cost, the rules) on the sender's link and applies it. Pay and
+  refund from the player's `Pack`. Never let a client change shared state directly.
+- **Name things as every peer knows them**: a placed instance, a segment or stream key, a
+  `NetKey`; never a local `Entity`.
+- **Shared state replicates as a record or a table** (`Built`, `StreamRecord`, `Racks`,
+  `DepletedSources`, `HostGrowth`): every peer shows and simulates it locally from that, and
+  applies a table to things that appear later as well as when it changes (a joiner's scene
+  loads after the table arrives). What builds up over time on the host (growth) is
+  published by it: the host's is the world's.
+- **A player's own state** (their inventory) lives on the host and replicates to them alone.
+- **Time:** the calendar is the host's; in company it runs at 1x (`InCompany`). Read the
+  game's speed from `stubby_core::SimSpeed`, never `Time<Virtual>` (lightyear sets that).
+  One-off effects skip rollback replays (`stubby_net::Replaying`).
+- **Test it with two peers** in `crates/stubby_game/tests/net.rs` (simulated time, one
+  `Session` per test): the request applied by the host, refused when it should be, and a
+  late joiner finding it. Check the client does not also apply it locally (count what it
+  reports; the final state hides a double). Change `stubby_core::multiplayer::PROTOCOL_ID`
+  when what is replicated or sent changes.
+- **Look at it in the real game** as a host and a joined client (`--host`, `--join
+  127.0.0.1`). The menu and `--steam*` start Steam: on a machine whose Steam is logged in,
+  use `--no-steam` (or `--host`/`--join`) unless the player is there for a Steam test.
+
+The template's `networking-a-feature` skill has the lightyear details and pitfalls behind
+these rules.
 
 **Crates without a Bevy-main release are generated forks** (`bevy_main_forks.json`,
 `tools/bevy_main_forks.py`): avian3d and its bevy_heavy, bevy_transform_interpolation and
