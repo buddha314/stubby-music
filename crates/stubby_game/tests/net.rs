@@ -133,6 +133,17 @@ struct Session {
 
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+thread_local! {
+    /// This thread has a session alive: a second would wait on the lock forever.
+    static IN_SESSION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        IN_SESSION.with(|alive| alive.set(false));
+    }
+}
+
 impl Session {
     /// A server app with the game's networking, before it listens.
     fn server_app(host: bool) -> App {
@@ -153,7 +164,15 @@ impl Session {
             InventoriesPlugin,
             BuildingPlugin,
             StreamsPlugin,
-            (RacksPlugin, TimePlugin, JoiningPlugin, MusicPlugin),
+            (
+                RacksPlugin,
+                TimePlugin,
+                JoiningPlugin,
+                MusicPlugin,
+                // The pause menu, the lobby in a session (6.1).
+                stubby_game::pause_menu::PauseMenuPlugin,
+                stubby_game::multiplayer::growth::GrowthPlugin,
+            ),
             // The stream tools, which lay locally unless the host decides.
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
             // Each machine's rack plays into this peer's own engine (4.1).
@@ -181,7 +200,15 @@ impl Session {
             InventoriesPlugin,
             BuildingPlugin,
             StreamsPlugin,
-            (RacksPlugin, TimePlugin, JoiningPlugin, MusicPlugin),
+            (
+                RacksPlugin,
+                TimePlugin,
+                JoiningPlugin,
+                MusicPlugin,
+                // The pause menu, the lobby in a session (6.1).
+                stubby_game::pause_menu::PauseMenuPlugin,
+                stubby_game::multiplayer::growth::GrowthPlugin,
+            ),
             // The stream tools, which lay locally unless the host decides.
             stubby_streams::StreamBuildPlugin::<PlayerInventory>::default(),
             // Each machine's rack plays into this peer's own engine (4.1).
@@ -194,6 +221,11 @@ impl Session {
 
     /// A server, plus (with `host`) a player of its own.
     fn new(host: bool) -> Self {
+        assert!(
+            !IN_SESSION.with(|alive| alive.replace(true)),
+            "one Session per test at a time: drop the first (or split the test) before \
+             starting another, or it waits on the lock forever"
+        );
         // A failed test poisons the lock; the next session still runs.
         let serial = ONE_AT_A_TIME
             .lock()
@@ -282,6 +314,18 @@ impl Session {
             self.server.update();
         }
     }
+    /// Simulated seconds in which only the clients run: a host that is not answering.
+    fn clients_alone(&mut self, seconds: f32) {
+        for _ in 0..(seconds / TICK.as_secs_f32()).round() as usize {
+            self.now += TICK;
+            mock_instant::global::MockClock::advance(TICK);
+            for client in &mut self.clients {
+                client.insert_resource(bevy::time::TimeUpdateStrategy::ManualInstant(self.now));
+                client.update();
+            }
+        }
+    }
+
     /// Frames until `done`, for at most `seconds` of simulated time.
     fn until(&mut self, seconds: f32, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
         let frames = (seconds / TICK.as_secs_f32()).ceil() as usize;
@@ -1754,5 +1798,157 @@ fn a_machine_configured_by_one_player_plays_for_everyone() {
     spawn_burbler(&mut session.clients[late], at);
     session.until(3.0, "the burbler sounding at the late joiner", |s| {
         burbler_sounds(&mut s.clients[late])
+    });
+}
+
+fn lobby(app: &App) -> Vec<String> {
+    app.world()
+        .resource::<stubby_game::pause_menu::SessionPlayers>()
+        .0
+        .clone()
+}
+
+/// The pause menu is the lobby in a session (6.1): it lists who is playing, the host and
+/// each player, this player marked; and a joined player sees that the host saves.
+#[test]
+fn the_lobby_lists_who_is_playing() {
+    let mut session = Session::new(true);
+    let a = session.join(None);
+    let body = joined(&mut session, a);
+    session.until(3.0, "the host's own body", |s| {
+        local_body(&mut s.server).is_some()
+    });
+    let PeerId::Netcode(id) = peer_of(&session.clients[a], body) else {
+        panic!("a netcode client");
+    };
+    let player = format!("Player {}", id % 10_000);
+    session.until(3.0, "both lobbies listing both players", |s| {
+        lobby(&s.server).len() == 2 && lobby(&s.clients[a]).len() == 2
+    });
+    assert_eq!(
+        lobby(&session.server),
+        ["Host (you)".to_string(), player.clone()]
+    );
+    assert_eq!(
+        lobby(&session.clients[a]),
+        ["Host".to_string(), format!("{player} (you)")]
+    );
+}
+
+/// A host connects before its camera exists (a `--host` launch does, at startup): its
+/// body waits, and is bound to the camera once there, so the host can move (found
+/// 2026-11-28 checking the lobby: such a host's body was never its own).
+#[test]
+fn a_hosts_body_is_bound_once_its_camera_exists() {
+    let mut session = Session::new(true);
+    let camera = {
+        let world = session.server.world_mut();
+        world
+            .query_filtered::<Entity, With<Player>>()
+            .single(world)
+            .unwrap()
+    };
+    let parts = session
+        .server
+        .world_mut()
+        .entity_mut(camera)
+        .take::<(Player, Transform)>();
+    session.seconds(0.5);
+    let world = session.server.world_mut();
+    let bodies = world.query::<&NetPlayer>().iter(world).count();
+    assert_eq!(bodies, 1, "the host's body is there");
+    assert!(
+        local_body(&mut session.server).is_none(),
+        "but not bound without a camera"
+    );
+    session
+        .server
+        .world_mut()
+        .entity_mut(camera)
+        .insert(parts.unwrap());
+    session.until(1.0, "the host's body bound to its camera", |s| {
+        local_body(&mut s.server).is_some()
+    });
+}
+
+fn ended(app: &App) -> Option<String> {
+    app.world()
+        .get_resource::<net::SessionEnded>()
+        .map(|ended| ended.0.clone())
+}
+
+/// A session that ends tells the player why (6.2): the host stopping its game, and a
+/// host that never answers a join.
+#[test]
+fn a_player_is_told_when_the_session_ends() {
+    let mut session = Session::new(false);
+    let a = session.join(None);
+    joined(&mut session, a);
+    let server = session.server_entity;
+    session
+        .server
+        .world_mut()
+        .trigger(server::Stop { entity: server });
+    session.until(15.0, "the session's end at the client", |s| {
+        ended(&s.clients[a]).is_some()
+    });
+    let said = ended(&session.clients[a]).unwrap();
+    assert!(
+        said == "The host ended the session." || said == "The connection to the host was lost.",
+        "{said}"
+    );
+}
+
+/// A join nobody answers says the host could not be reached (6.2).
+#[test]
+fn a_join_nobody_answers_says_so() {
+    let mut nobody = Session::new(false);
+    let b = nobody.join(None);
+    nobody.clients_alone(20.0);
+    assert!(
+        ended(&nobody.clients[b]).is_some_and(|said| said.starts_with("Could not reach the host")),
+        "{:?}",
+        ended(&nobody.clients[b])
+    );
+}
+
+/// A grown tree, on one peer.
+fn spawn_oak(app: &mut App, growth: f32) {
+    app.world_mut().spawn((
+        PlacedAsset {
+            asset: "scrub_oak_0".into(),
+            model: String::new(),
+            instance: "scrub_oak_0-7".into(),
+        },
+        stubby_core::AssetState {
+            growth,
+            ..default()
+        },
+        Transform::default(),
+    ));
+}
+
+fn oak_growth(app: &mut App) -> f32 {
+    let world = app.world_mut();
+    world
+        .query::<(&PlacedAsset, &stubby_core::AssetState)>()
+        .iter(world)
+        .find(|(p, _)| p.instance == "scrub_oak_0-7")
+        .map(|(_, s)| s.growth)
+        .unwrap()
+}
+
+/// A late joiner finds trees as grown as the host has them (6.3): growth builds up on the
+/// host's clock, and the host's is the world's.
+#[test]
+fn a_late_joiner_finds_the_trees_grown() {
+    let mut session = Session::new(false);
+    spawn_oak(&mut session.server, 0.7);
+    session.seconds(1.5);
+    let late = session.join(None);
+    joined(&mut session, late);
+    spawn_oak(&mut session.clients[late], 0.);
+    session.until(3.0, "the grown oak at the late joiner", |s| {
+        (oak_growth(&mut s.clients[late]) - 0.7).abs() < 0.01
     });
 }

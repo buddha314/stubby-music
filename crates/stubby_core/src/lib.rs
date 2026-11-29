@@ -52,13 +52,19 @@ pub enum Screen {
     Settings,
     /// A storage barrel's contents beside the player's (add-multiplayer-and-menus 3.3).
     Storage(Entity),
+    /// A shared session is over (the host left, the connection was lost, a join or a
+    /// Steam lobby was refused): why, and back to the main menu.
+    SessionEnded,
 }
 
 impl Screen {
     /// The menus around play (main menu, loading, settings) handle their own keys:
     /// Escape and Tab do not close them or open the inventory over them.
     pub fn is_menu(self) -> bool {
-        matches!(self, Screen::MainMenu | Screen::Loading | Screen::Settings)
+        matches!(
+            self,
+            Screen::MainMenu | Screen::Loading | Screen::Settings | Screen::SessionEnded
+        )
     }
 }
 

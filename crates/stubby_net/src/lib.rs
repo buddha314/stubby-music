@@ -574,6 +574,23 @@ fn remember_connected(added: On<Add<Connected>>, mut clients: Query<&mut Session
 }
 
 /// Say why a session ended, or never started, in words a player can act on.
+/// What a player is told when the session ends: whether the host ended it, the
+/// connection dropped, or the host was never reached. `None` when they left themselves.
+pub fn ended_message(
+    reason: &lightyear::prelude::client::DisconnectedReason,
+    was_connected: bool,
+) -> Option<String> {
+    use lightyear::prelude::client::DisconnectedReason;
+    Some(match (reason, was_connected) {
+        (DisconnectedReason::UserRequested(_), _) => return None,
+        (_, false) => "Could not reach the host. Check that it is running and reachable, \
+            and that you are on the same build."
+            .into(),
+        (DisconnectedReason::ByPeer(_), true) => "The host ended the session.".into(),
+        (_, true) => "The connection to the host was lost.".into(),
+    })
+}
+
 fn report_disconnect(
     added: On<Add<lightyear::prelude::client::Disconnected>>,
     clients: Query<(&lightyear::prelude::client::Disconnected, &SessionHistory)>,
@@ -582,15 +599,10 @@ fn report_disconnect(
     let Ok((disconnected, history)) = clients.get(added.entity) else {
         return; // a fresh client, not yet connecting
     };
-    let why = format!("{:?}", disconnected.reason);
-    let message = if history.connected {
-        format!("The session is over: the host left or the connection was lost ({why}).")
-    } else {
-        format!(
-            "Could not join ({why}). Check that the host is running, reachable, and on the same build."
-        )
+    let Some(message) = ended_message(&disconnected.reason, history.connected) else {
+        return; // this player left
     };
-    error!("{message}");
+    error!("{message} ({})", disconnected.reason);
     commands.insert_resource(SessionEnded(message));
     commands.entity(added.entity).remove::<SessionHistory>();
 }
@@ -601,6 +613,24 @@ mod tests {
 
     fn mode(args: &[&str], fallback: NetMode) -> Result<NetMode, String> {
         NetMode::from_args(args.iter().map(|a| a.to_string()), fallback)
+    }
+
+    #[test]
+    fn a_player_is_told_why_the_session_ended() {
+        use lightyear::prelude::client::DisconnectedReason as Why;
+        assert_eq!(ended_message(&Why::UserRequested(None), true), None);
+        assert_eq!(
+            ended_message(&Why::ByPeer(None), true).as_deref(),
+            Some("The host ended the session.")
+        );
+        assert_eq!(
+            ended_message(&Why::TransportError("timeout".into()), true).as_deref(),
+            Some("The connection to the host was lost.")
+        );
+        assert!(
+            ended_message(&Why::Unknown, false)
+                .is_some_and(|m| m.starts_with("Could not reach the host"))
+        );
     }
 
     #[test]
