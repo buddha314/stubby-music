@@ -18,6 +18,8 @@ shared=(
     tools/timed_play.py
     tools/update_engine_tools.sh
     tools/check_skills.py
+    tools/jackdaw_lods.py
+    tools/test_jackdaw_lods.py
     docs/ENGINE-UPDATES.md
     # Stack-level agent skills (true of every game on this stack; AGENTS.md *Agents*).
     .agents/skills/updating-the-engine/SKILL.md

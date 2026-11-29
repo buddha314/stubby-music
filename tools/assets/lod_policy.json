@@ -126,5 +126,14 @@
    ],
    "cull_metres": 2000.0
   }
- ]
+ ],
+ "generate": {
+  "machines/mudpit_burbler/mudpit_burbler.glb": 3,
+  "props/desert/desert_brush_0/desert_brush_0.glb": 3,
+  "props/desert/desert_brush_1/desert_brush_1.glb": 3,
+  "props/desert/desert_brush_2/desert_brush_2.glb": 3,
+  "props/desert/desert_stump_0/desert_stump_0.glb": 2,
+  "props/desert/desert_stump_1/desert_stump_1.glb": 2,
+  "props/desert/desert_stump_2/desert_stump_2.glb": 2
+ }
 }

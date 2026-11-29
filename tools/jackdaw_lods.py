@@ -1,5 +1,10 @@
 #!/usr/bin/env python3
-"""Import every model's levels of detail into its Jackdaw import settings, in one go.
+"""Ready the game's art for release with Jackdaw's own importers (reduce-release-size 2.1):
+every model's levels of detail, and every texture block-compressed with mipmaps.
+
+Shared by every game on this stack (from stubby-music); a game's own choices live in
+`tools/assets/lod_policy.json` (which models get generated levels, and where each
+family switches). Without that file there is nothing to do.
 
 Levels of detail belong to the model: Jackdaw keeps them in the model's import
 settings (`<model>.glb.meta`). Its editor sets them one model at a time; this runs the
@@ -15,11 +20,16 @@ from its reference handover/final-cull distances in tools/assets/lod_policy.json
 The policy also sets the crossfade; runtime selection remains Jackdaw's.
 Commit the `.meta` files.
 
+Textures: `--textures` runs Jackdaw's `texture.import` on `assets/`, which writes a Bevy
+`.meta` beside each texture so Bevy's `CompressedImageSaver` block-compresses it with
+mipmaps (textures a terrain stacks are left alone). Commit those `.meta` files too.
+
 Use: open the project in Jackdaw (main checkout), then
     python3 tools/jackdaw_lods.py            # all models
     python3 tools/jackdaw_lods.py --dry-run  # list what it would do
     python3 tools/jackdaw_lods.py --switch   # apply handovers, fade and final cull
     python3 tools/jackdaw_lods.py --check    # verify committed metadata matches policy
+    python3 tools/jackdaw_lods.py --textures # compress every texture under assets/
 """
 from pathlib import Path
 import json
@@ -32,16 +42,6 @@ import sys
 REPO = Path(__file__).resolve().parents[1]
 PROJECT = REPO
 MODELS = REPO / "assets"
-# Models without hand-made levels that are heavy enough to want generated ones.
-GENERATE = {
-    "machines/mudpit_burbler/mudpit_burbler.glb": 3,
-    "props/desert/desert_brush_0/desert_brush_0.glb": 3,
-    "props/desert/desert_brush_1/desert_brush_1.glb": 3,
-    "props/desert/desert_brush_2/desert_brush_2.glb": 3,
-    "props/desert/desert_stump_0/desert_stump_0.glb": 2,
-    "props/desert/desert_stump_1/desert_stump_1.glb": 2,
-    "props/desert/desert_stump_2/desert_stump_2.glb": 2,
-}
 
 
 # Model metadata is the runtime authority. This file is an explicit authoring input:
@@ -52,7 +52,11 @@ NUMBER = r"[-+0-9.eE]+"
 
 
 def tuning_policy():
+    if not POLICY_PATH.is_file():
+        return {"reference_vertical_fov_degrees": 45.0, "crossfade_fraction": 0.12,
+                "families": [], "generate": {}}
     policy = json.loads(POLICY_PATH.read_text())
+    policy.setdefault("generate", {})
     if not 0 < policy["reference_vertical_fov_degrees"] < 180:
         raise ValueError("LOD policy: reference FOV must be between 0 and 180 degrees")
     if not 0 < policy["crossfade_fraction"] < 1:
@@ -117,14 +121,16 @@ def has_lod_nodes(glb):
 
 
 def plan():
+    # Models without hand-made levels that are heavy enough to want generated ones.
+    generate = tuning_policy()["generate"]
     jobs = []
     for glb in sorted(MODELS.rglob("*.glb")):
         rel = glb.relative_to(MODELS).as_posix()
         path = rel
         if has_lod_nodes(glb):
             jobs.append((path, "model.lod.import", {"path": path}))
-        elif rel in GENERATE:
-            jobs.append((path, "model.lod.generate", {"path": path, "count": GENERATE[rel]}))
+        elif rel in generate:
+            jobs.append((path, "model.lod.generate", {"path": path, "count": generate[rel]}))
     return jobs
 
 
@@ -136,7 +142,7 @@ class Mcp:
                                      stdout=subprocess.PIPE, text=True)
         self.next_id = 0
         self.request("initialize", {"protocolVersion": "2025-06-18", "capabilities": {},
-                                    "clientInfo": {"name": "stubby-jackdaw-lods", "version": "1"}})
+                                    "clientInfo": {"name": "jackdaw-lods", "version": "1"}})
         self.send({"jsonrpc": "2.0", "method": "notifications/initialized"})
 
     def send(self, message):
@@ -184,7 +190,23 @@ def switch_points(check=False):
 
 
 
+def textures():
+    """Jackdaw's texture.import on every texture under assets/ (it walks the folder)."""
+    mcp = Mcp()
+    print(mcp.tool("status", {}))
+    mcp.tool("call_operator", {"id": "texture.import",
+                               "params": {"path": ".", "compression": "vram_compressed"},
+                               "history": False})
+    mcp.tool("wait", {"frames": 5})
+    mcp.close()
+    metas = sorted(MODELS.rglob("*.png.meta")) + sorted(MODELS.rglob("*.jpg.meta"))
+    print(f"{len(metas)} textures carry an import .meta; commit them")
+
+
 def main():
+    if "--textures" in sys.argv:
+        textures()
+        return
     if "--check" in sys.argv:
         switch_points(check=True)
         return
