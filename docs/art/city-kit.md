@@ -135,12 +135,17 @@ repository, or are blocked on runtime work that belongs to the crates:
    `walkable`. Every shape becomes a static `Solid` collider in the game
    (`city_colliders.rs`); the player's body (bevy_ahoy) stands on colliders, so the raised
    City's paving, decks, bridges and stairs are walked on. The canal bed is a floor too.
-5. **The ground has no cut for canals.** The canal sits below the promenade. The game's ground
-   would cover it, so the Jackdaw review scene (`assets/world/asset_reviews/city.bsn`) stands
-   the district 2.3 m up. A terrain cut or a raised city podium is runtime and level work.
-6. **Instancing.** In Blender the district links each piece's asset collection, so it holds
+5. **A City stands on a podium.** The canal sits below the promenade, so in the game a City
+   stands `PODIUM` (2.4 m) above the desert: retaining walls with parapets on every outside
+   edge, piers on the corners and broad steps down to the desert on each side
+   (`city_podium_*`, placed round each game scene by `create_city_district.py`). A terrain
+   cut was not chosen: it would tie the opening's ground to the City's layout.
+6. **City planting cleans the air.** Its `air.json` rows (`city_*_air`) are read for the
+   unbridged pieces by `stubby_jackdaw/src/city_air.rs`, one cleaner per 16 m cell, so the
+   lighting keys, the air gauge and the sky's dust go bloomed in the City.
+7. **Instancing.** In Blender the district links each piece's asset collection, so it holds
    no copies. In the game, every placement is a Jackdaw prefab instance (`IsA`).
-7. **Glow.** Blender's glare and the game's bloom are separate. The preview renders add a
+8. **Glow.** Blender's glare and the game's bloom are separate. The preview renders add a
    compositor glare at night for review only.
 
 ## Continuity checklist
