@@ -26,6 +26,9 @@ bevy_ahoy = "0.3.0"
 lightyear = { version = "0.31.0", default-features = false, features = ["std", "client", "server", "replication", "prediction", "interpolation", "frame_interpolation", "udp", "netcode", "crossbeam", "steam", "input_bei", "avian3d"] }
 # Steam's platform API, used directly (crates/stubby_steam) and by lightyear's Steam transport.
 steamworks = "0.13.1"
+# Steam in Bevy: start-up, and every callback as a message. No Bevy-main release:
+# [patch.crates-io] swaps in our fork (bevy_main_forks.json).
+bevy-steamworks = "0.17.0"
 
 # Jackdaw crates from the buddha314 fork, at the revision compatibility.json records
 # (tools/jackdaw.sh sync rewrites `rev`; tools/jackdaw.sh link builds against ~/src/jackdaw).
@@ -46,6 +49,7 @@ overflow-checks = false
 
 # Crates with no Bevy-main release, from our generated forks (bevy_main_forks.json).
 [patch.crates-io]
+bevy-steamworks = { git = "https://github.com/buddha314/bevy_steamworks", branch = "bevy-main" }
 avian3d = { git = "https://github.com/buddha314/avian", branch = "bevy-main" }
 bevy_heavy = { git = "https://github.com/buddha314/bevy_heavy", branch = "bevy-main" }
 bevy_transform_interpolation = { git = "https://github.com/buddha314/bevy_transform_interpolation", branch = "bevy-main" }

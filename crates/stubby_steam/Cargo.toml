@@ -2,7 +2,7 @@
 name = "stubby_steam"
 version = "0.1.0"
 edition.workspace = true
-description = "Steam without Bevy: lobbies, invites, rich presence and the build check (from the us-outpost-31 template's outpost_steam)"
+description = "Steam without Bevy: lobbies, invites, rich presence, the build check and which callbacks matter (from the us-outpost-31 template's outpost_steam; start-up and callbacks are bevy-steamworks')"
 license = "MIT"
 publish = false
 

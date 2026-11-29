@@ -863,6 +863,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bevy-steamworks"
+version = "0.17.0"
+source = "git+https://github.com/buddha314/bevy_steamworks?branch=bevy-main#b137dd3a0e59d90535aadbbe8664f93d76098663"
+dependencies = [
+ "bevy_app 0.20.0-dev",
+ "bevy_ecs 0.20.0-dev",
+ "steamworks",
+]
+
+[[package]]
 name = "bevy_a11y"
 version = "0.20.0-dev"
 source = "git+https://github.com/bevyengine/bevy?branch=main#526f9e40253348a52a0d0380db98e287e4b5e0b3"
@@ -9190,6 +9200,7 @@ version = "0.1.0"
 dependencies = [
  "avian3d",
  "bevy",
+ "bevy-steamworks",
  "bevy_ahoy",
  "bevy_enhanced_input",
  "bevy_stubby_audio",
