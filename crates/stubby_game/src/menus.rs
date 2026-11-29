@@ -66,7 +66,14 @@ impl Plugin for MenusPlugin {
     fn build(&self, app: &mut App) {
         app.insert_resource(SettingsFrom(Screen::MainMenu))
             .init_resource::<Notice>()
-            .add_systems(Startup, (spawn_loading, spawn_main_menu, spawn_settings))
+            .add_systems(
+                Startup,
+                (spawn_loading, spawn_main_menu, spawn_settings, spawn_ended),
+            )
+            .add_systems(
+                Update,
+                session_ended.run_if(resource_added::<stubby_net::SessionEnded>),
+            )
             .add_systems(
                 Update,
                 (
@@ -198,6 +205,7 @@ fn show_notice(notice: Res<Notice>, mut lines: Query<&mut Text, With<MenuNotice>
 /// What a button does.
 #[derive(Component, Clone, Copy, PartialEq, Debug)]
 enum Action {
+    BackToMenu,
     Continue,
     Play,
     Host,
@@ -317,6 +325,38 @@ fn spawn_loading(mut commands: Commands) {
     commands
         .entity(column)
         .with_child(text("Waking the desert...", 18., MUTED));
+}
+
+/// The session-ended screen's message.
+#[derive(Component)]
+struct EndedMessage;
+
+fn spawn_ended(mut commands: Commands) {
+    let column = panel(
+        &mut commands,
+        Screen::SessionEnded,
+        "SESSION ENDED",
+        "The shared world is out of reach.",
+    );
+    commands.entity(column).with_children(|column| {
+        column.spawn((text("", 16., INK), EndedMessage));
+        button(column, Action::BackToMenu, "Back to Main Menu", 20.);
+        button(column, Action::Quit, "Exit to Desktop", 20.);
+    });
+}
+
+/// A session ended: say why, over whatever was open (a join's loading screen too).
+fn session_ended(
+    ended: Res<stubby_net::SessionEnded>,
+    mut screens: ResMut<ScreenMode>,
+    mut messages: Query<&mut Text, With<EndedMessage>>,
+    mut commands: Commands,
+) {
+    for mut message in &mut messages {
+        message.0.clone_from(&ended.0);
+    }
+    commands.remove_resource::<crate::multiplayer::joining::CatchingUp>();
+    screens.open = Some(Screen::SessionEnded);
 }
 
 fn spawn_main_menu(mut commands: Commands) {
@@ -602,7 +642,10 @@ fn choose(
         Action::Settings if on(Screen::MainMenu) => {
             open_settings(&mut screens, Screen::MainMenu, &mut commands);
         }
-        Action::Quit if on(Screen::MainMenu) => {
+        Action::BackToMenu if on(Screen::SessionEnded) => {
+            restart_to_menu(&mut exit, &mut commands);
+        }
+        Action::Quit if on(Screen::MainMenu) || on(Screen::SessionEnded) => {
             settings::save_now(&mut commands);
             exit.write(AppExit::Success);
         }

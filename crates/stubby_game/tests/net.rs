@@ -133,6 +133,17 @@ struct Session {
 
 static ONE_AT_A_TIME: std::sync::Mutex<()> = std::sync::Mutex::new(());
 
+thread_local! {
+    /// This thread has a session alive: a second would wait on the lock forever.
+    static IN_SESSION: std::cell::Cell<bool> = const { std::cell::Cell::new(false) };
+}
+
+impl Drop for Session {
+    fn drop(&mut self) {
+        IN_SESSION.with(|alive| alive.set(false));
+    }
+}
+
 impl Session {
     /// A server app with the game's networking, before it listens.
     fn server_app(host: bool) -> App {
@@ -208,6 +219,11 @@ impl Session {
 
     /// A server, plus (with `host`) a player of its own.
     fn new(host: bool) -> Self {
+        assert!(
+            !IN_SESSION.with(|alive| alive.replace(true)),
+            "one Session per test at a time: drop the first (or split the test) before \
+             starting another, or it waits on the lock forever"
+        );
         // A failed test poisons the lock; the next session still runs.
         let serial = ONE_AT_A_TIME
             .lock()
@@ -296,6 +312,18 @@ impl Session {
             self.server.update();
         }
     }
+    /// Simulated seconds in which only the clients run: a host that is not answering.
+    fn clients_alone(&mut self, seconds: f32) {
+        for _ in 0..(seconds / TICK.as_secs_f32()).round() as usize {
+            self.now += TICK;
+            mock_instant::global::MockClock::advance(TICK);
+            for client in &mut self.clients {
+                client.insert_resource(bevy::time::TimeUpdateStrategy::ManualInstant(self.now));
+                client.update();
+            }
+        }
+    }
+
     /// Frames until `done`, for at most `seconds` of simulated time.
     fn until(&mut self, seconds: f32, what: &str, mut done: impl FnMut(&mut Self) -> bool) {
         let frames = (seconds / TICK.as_secs_f32()).ceil() as usize;
@@ -1839,4 +1867,45 @@ fn a_hosts_body_is_bound_once_its_camera_exists() {
     session.until(1.0, "the host's body bound to its camera", |s| {
         local_body(&mut s.server).is_some()
     });
+}
+
+fn ended(app: &App) -> Option<String> {
+    app.world()
+        .get_resource::<net::SessionEnded>()
+        .map(|ended| ended.0.clone())
+}
+
+/// A session that ends tells the player why (6.2): the host stopping its game, and a
+/// host that never answers a join.
+#[test]
+fn a_player_is_told_when_the_session_ends() {
+    let mut session = Session::new(false);
+    let a = session.join(None);
+    joined(&mut session, a);
+    let server = session.server_entity;
+    session
+        .server
+        .world_mut()
+        .trigger(server::Stop { entity: server });
+    session.until(15.0, "the session's end at the client", |s| {
+        ended(&s.clients[a]).is_some()
+    });
+    let said = ended(&session.clients[a]).unwrap();
+    assert!(
+        said == "The host ended the session." || said == "The connection to the host was lost.",
+        "{said}"
+    );
+}
+
+/// A join nobody answers says the host could not be reached (6.2).
+#[test]
+fn a_join_nobody_answers_says_so() {
+    let mut nobody = Session::new(false);
+    let b = nobody.join(None);
+    nobody.clients_alone(20.0);
+    assert!(
+        ended(&nobody.clients[b]).is_some_and(|said| said.starts_with("Could not reach the host")),
+        "{:?}",
+        ended(&nobody.clients[b])
+    );
 }
