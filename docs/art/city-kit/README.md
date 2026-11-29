@@ -93,7 +93,10 @@ Regenerating a piece updates every district that links it.
 python3 tools/jackdaw_timed_test.py --standalone --asset-review city --name city
 ```
 
-The scene stands the district 2.3 m up, because the game's ground has no cut for the canal.
+The scene stands the district on its podium, 2.4 m above the desert: retaining walls,
+corner piers and steps down to the ground on each side (`city_podium_*`), placed by
+`create_city_district.py` round each game scene. City planting cleans the air
+(`city_*_air` rows in `assets/recipes/air.json`), so the City reads bloomed in the game.
 
 ## Measured
 

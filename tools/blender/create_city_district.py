@@ -41,7 +41,7 @@ MANIFEST = json.loads((ROOT / "docs/art/city-kit/manifest.json").read_text())
 PREVIEWS = ROOT / "previews/structures/city"
 WATER_Z = -0.9
 TRACK_Z = 7.65
-JACKDAW_LIFT = 2.3   # the review scene stands the district on the ground: canal bed above y 0
+JACKDAW_LIFT = 2.4   # the City's podium (city_kit.PODIUM): its canal bed sits above the desert floor
 
 SKIN = {"solar_amber": "#D89B54", "clay_coral": "#C96D74", "leaf_teal": "#4F9D88", "dusk_violet": "#8878AB"}
 SHAPES = ("full", "lanky", "broad", "compact")
@@ -737,8 +737,8 @@ def glare(scene):
 def write_bsn(L, name="city", lift=JACKDAW_LIFT, header=None):
     """The layout as a Jackdaw review scene, every piece an IsA of its prefab."""
     lines = (header or ["// Asset review: the City kit's reference district (create_city_district.py). Not a level.",
-                        f"// Lifted {lift} m so the canal's bed sits on the ground; the canal is below the",
-                        "// promenade, and the game's ground has no cut for it yet."]) + ["bevy_ecs::hierarchy::Children ["]
+                        f"// On its podium, {lift} m above the desert: the canal is below the promenade, its bed",
+                        "// above the ground; walls, corner piers and steps close the edges."]) + ["bevy_ecs::hierarchy::Children ["]
     entries = []
     for k, it in enumerate(L.items):
         if it["group"] == "Test-Strip":
@@ -775,8 +775,87 @@ def write_bsn(L, name="city", lift=JACKDAW_LIFT, header=None):
 # as its own scene (about half the placements), with the monument kept for the skyline.
 NEIGHBOURHOOD = (20.0, -36.0, 124.0, 50.0)      # Blender x0, y0, x1, y1
 CITY_SAVE = {   # where the shipped save stands: the south promenade, looking across the canal
-    "feet_blender": (46.0, -6.0, 0.0), "yaw_degrees": -15.0, "solar_hour": 17.6,
+    "feet_blender": (46.0, -6.0, 0.0), "yaw_degrees": -15.0, "solar_hour": 15.5,
 }
+
+
+# Ground-level pieces whose footprints make up a City's podium.
+PODIUM_GROUND = ("city_paving", "city_canal_", "city_mud_relic", "city_slab_4", "city_slab_round", "city_curb",
+                 "city_plaza_steps")
+
+
+def footprint(item):
+    """An item's plan rectangle in the world (Blender x, y), from its manifest bounds."""
+    b = MANIFEST[item["id"]]["bounds_blender"]
+    (x0, y0, _), (x1, y1, _) = b["min"], b["max"]
+    r = math.radians(item["rot"])
+    pts = [(x * math.cos(r) - y * math.sin(r) + item["pos"][0], x * math.sin(r) + y * math.cos(r) + item["pos"][1])
+           for x, y in ((x0, y0), (x1, y0), (x1, y1), (x0, y1))]
+    xs, ys = [p[0] for p in pts], [p[1] for p in pts]
+    return min(xs), min(ys), max(xs), max(ys)
+
+
+def podium_items(items, seed=12):
+    """The podium round a City scene: an edge wall on every outside edge of its ground (the
+    paving, the canal, the building footprints it encloses), a pier on every outside corner,
+    and broad steps down to the desert on each side. Placements in the scene's frame."""
+    paved, ground = set(), set()
+    for it in items:
+        if not it["id"].startswith(PODIUM_GROUND) or abs(it["pos"][2]) > 0.05:
+            continue
+        x0, y0, x1, y1 = footprint(it)
+        if (x1 - x0) * (y1 - y0) < 8.0:
+            continue
+        for cx in range(math.floor(x0 / 4), math.ceil(x1 / 4)):
+            for cy in range(math.floor(y0 / 4), math.ceil(y1 / 4)):
+                if x0 <= cx * 4 + 2 <= x1 and y0 <= cy * 4 + 2 <= y1:
+                    ground.add((cx, cy))
+                    if it["id"].startswith("city_paving"):
+                        paved.add((cx, cy))
+    # Fill what the ground encloses (building footprints, courtyards): flood the outside.
+    xs, ys = [c[0] for c in ground], [c[1] for c in ground]
+    bx0, bx1, by0, by1 = min(xs) - 1, max(xs) + 1, min(ys) - 1, max(ys) + 1
+    outside, todo = set(), [(bx0, by0)]
+    while todo:
+        c = todo.pop()
+        if c in outside or c in ground or not (bx0 <= c[0] <= bx1 and by0 <= c[1] <= by1):
+            continue
+        outside.add(c)
+        todo += [(c[0] + 1, c[1]), (c[0] - 1, c[1]), (c[0], c[1] + 1), (c[0], c[1] - 1)]
+    inside = {(x, y) for x in range(bx0, bx1 + 1) for y in range(by0, by1 + 1) if (x, y) not in outside}
+    # Edges: (cell, outward direction) -> wall placement.
+    sides = {"s": ((0, -1), lambda cx, cy: ((4 * cx, 4 * cy, 0), 0)),
+             "n": ((0, 1), lambda cx, cy: ((4 * cx + 4, 4 * cy + 4, 0), 180)),
+             "w": ((-1, 0), lambda cx, cy: ((4 * cx, 4 * cy + 4, 0), -90)),
+             "e": ((1, 0), lambda cx, cy: ((4 * cx + 4, 4 * cy, 0), 90))}
+    edges = {s: [c for c in inside if (c[0] + d[0], c[1] + d[1]) not in inside] for s, (d, _) in sides.items()}
+    stairs = set()
+    for s, (d, _) in sides.items():
+        fit = [c for c in edges[s] if c in paved
+               and (c[0] + 2 * d[0], c[1] + 2 * d[1]) not in inside]
+        if not fit:
+            continue
+        along = 1 if d[0] == 0 else 0
+        mid = sorted(c[along] for c in edges[s])[len(edges[s]) // 2]
+        stairs.add((s, min(fit, key=lambda c: abs(c[along] - mid))))
+    rng = random.Random(seed)
+    out = []
+    for s, (d, place) in sides.items():
+        for c in edges[s]:
+            pos, rot = place(*c)
+            kind = "city_podium_stairs" if (s, c) in stairs else "city_podium_wall_4"
+            out.append({"id": kind, "pos": list(pos), "rot": rot, "group": "Podium"})
+            if kind == "city_podium_wall_4" and rng.random() < 0.35:
+                r = math.radians(rot)
+                out.append({"id": "city_vine_strip", "rot": rot, "group": "Podium",
+                            "pos": [pos[0] - 0.07 * -math.sin(r), pos[1] - 0.07 * math.cos(r), 0.98]})
+    # Outside corners: grid vertices with exactly one inside cell round them.
+    for vx in range(bx0, bx1 + 2):
+        for vy in range(by0, by1 + 2):
+            round_it = [(vx - 1, vy - 1), (vx, vy - 1), (vx - 1, vy), (vx, vy)]
+            if sum(c in inside for c in round_it) == 1:
+                out.append({"id": "city_podium_corner", "pos": [4 * vx, 4 * vy, 0], "rot": 0, "group": "Podium"})
+    return out
 
 
 def write_neighbourhood(L):
@@ -787,10 +866,11 @@ def write_neighbourhood(L):
     N.items = [it for it in L.items if it["group"] not in ("Skyline", "Test-Strip")
                and (keep(it["pos"]) or it["id"] in ("city_monument", "city_monument_base"))]
     N.dancers = [d for d in L.dancers if keep(d[2])]
+    N.items += podium_items(N.items)
     write_bsn(N, name="city_neighbourhood", header=[
         "// The City neighbourhood (create_city_district.py): the canal-side mixed-use quarter, the",
         "// plaza and the concert hall, cut from the reference district. Opened by the shipped save",
-        f"// assets/saves/city_neighbourhood.json. Lifted {JACKDAW_LIFT} m so the canal sits above the ground."])
+        f"// assets/saves/city_neighbourhood.json. On its podium, {JACKDAW_LIFT} m above the desert."])
     fx, fy, fz = CITY_SAVE["feet_blender"]
     hour = CITY_SAVE["solar_hour"]
     day_hours = (hour - 6.0) % 24.0      # stubby_world::calendar::seconds_at_solar_hour
@@ -826,7 +906,9 @@ def main():
          "instances": len(L.items), "unique_pieces": len(counts), "pieces_used": dict(sorted(counts.items())),
          "dancers": [{"shape": s, "tone": t, "pos": p, "rot": r, "clip": c} for s, t, p, r, c in L.dancers],
          "placements": L.items}, indent=0) + "\n")
-    write_bsn(L)
+    D = Layout()
+    D.items, D.dancers = L.items + podium_items([it for it in L.items if it["group"] != "Test-Strip"]), L.dancers
+    write_bsn(D)
     write_neighbourhood(L)
 
     # Fresh file: drop the startup objects.

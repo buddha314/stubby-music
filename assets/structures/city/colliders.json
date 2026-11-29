@@ -1271,6 +1271,77 @@
       ],
       "rigid_body": "none (static)"
     },
+    "structures/city/city_podium_corner/city_podium_corner.glb": {
+      "colliders": [
+        {
+          "translation": [
+            0,
+            -0.8,
+            0
+          ],
+          "shape": "Cylinder",
+          "radius": 0.5,
+          "height": 3.9999999999999996
+        }
+      ],
+      "rigid_body": "none (static)"
+    },
+    "structures/city/city_podium_stairs/city_podium_stairs.glb": {
+      "colliders": [
+        {
+          "translation": [
+            2,
+            -1.35,
+            2.4
+          ],
+          "shape": "Cuboid",
+          "x_length": 3.4,
+          "y_length": 0.3,
+          "z_length": 5.366563145999495,
+          "tilt_about_x_radians": 0.4636,
+          "walkable": true
+        },
+        {
+          "translation": [
+            0.15,
+            -1.2,
+            2.4
+          ],
+          "shape": "Cuboid",
+          "x_length": 0.3,
+          "y_length": 4.2,
+          "z_length": 4.800000000000001
+        },
+        {
+          "translation": [
+            3.85,
+            -1.2,
+            2.4
+          ],
+          "shape": "Cuboid",
+          "x_length": 0.3,
+          "y_length": 4.2,
+          "z_length": 4.800000000000001
+        }
+      ],
+      "rigid_body": "none (static)"
+    },
+    "structures/city/city_podium_wall_4/city_podium_wall_4.glb": {
+      "colliders": [
+        {
+          "translation": [
+            2,
+            -0.91,
+            -0.24
+          ],
+          "shape": "Cuboid",
+          "x_length": 4.0,
+          "y_length": 3.78,
+          "z_length": 0.52
+        }
+      ],
+      "rigid_body": "none (static)"
+    },
     "structures/city/city_pump_house/city_pump_house.glb": {
       "colliders": [
         {

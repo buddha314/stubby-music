@@ -47,6 +47,7 @@ WALL = 0.4         # facade wall thickness
 SLAB = 0.3         # floor slab thickness
 WATER_Z = -0.9     # canal water surface, below the promenade (z 0)
 BED_Z = -2.0       # canal bed
+PODIUM = 2.4       # how far a City stands above the desert floor (12 risers of 0.2 m)
 from city_catalog import CATALOG_ID, CATALOG_PATH  # noqa: E402
 
 
