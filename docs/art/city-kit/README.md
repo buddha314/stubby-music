@@ -120,8 +120,10 @@ is a flat PBR colour, with 1 to 9 material slots per piece. FPS has not been mea
 - **A saved game opens in the City**: `--load=city_neighbourhood`, or Continue on the main
   menu (`add-save-slots`). Its scene, `world/asset_reviews/city_neighbourhood.bsn`, is cut
   from the district by `create_city_district.py`, which also writes the save.
-- **The whole district is over frame budget**: about 82,000 entities at 30-35 fps with dips
-  (one building holds 60). See `add-city-kit` task 5.5.
+- **Frame budget**: each piece's level exports as one node with a primitive per material,
+  which halved entities: the City save's scene runs ~81 fps (31,600 entities) and the whole
+  district ~60 (42,600) on `breq` (`add-city-kit` 5.5). Acoustics are per piece (its largest
+  tagged surface), not per part.
 - **No canal cut in the ground** (see *Reviewing in the game*).
 - **Interiors are empty** behind the translucent glass.
 - **Stair landings float**: a landing at storey height sits on a 2 m pier, open beneath it.

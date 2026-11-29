@@ -12,7 +12,7 @@ City kit pieces SHALL share a 4 m structural bay and a 4 m floor-to-floor height
 - **THEN** it encloses the walls' cut ends, so no wall end face is left visible
 
 ### Requirement: Declared acoustic classes
-Every exported City material SHALL declare a Steam Audio preset from `stubby_core::AcousticOccluder::preset` (or "none") as glTF material extras `acoustic`. Large near-level meshes SHALL carry the same preset as node extras. Living and small parts SHALL stay out of the acoustic scene.
+Every exported City material SHALL declare a Steam Audio preset from `stubby_core::AcousticOccluder::preset` (or "none") as glTF material extras `acoustic`. Each piece's near level SHALL be one mesh node carrying, as node extras, the preset of its largest tagged surface; a piece with no tagged surface (plants, glow) SHALL stay out of the acoustic scene.
 
 #### Scenario: Validation finds every class
 - **WHEN** `tools/blender/check_city_kit.py` runs over the exported models

@@ -122,7 +122,13 @@ optimized dev build, Bevy's frame-time diagnostics added temporarily):
 | `city_mixed_bay`, one building | ~6,900 | 60 (the vsync cap) |
 | `city`, the whole district | ~82,000 | 30-35, dipping to 7-10 |
 
-One mixed-use building costs nothing noticeable; the whole district as a single scene is over
-budget. The fix is structural (merge each building into one model with its own levels of
-detail, load the district by regions), tracked as `add-city-kit` 5.5. Draw calls were not
-counted. Eevee renders a 1280 x 720 review view in about 30 s; that is a preview cost.
+The frame was CPU-bound on entity count (GPU passes ~11 ms of ~20). After each piece's level
+was exported as one node with a primitive per material (2026-11-29, `add-city-kit` 5.5),
+measured on a quiet machine with the same binary (the player's settings had vsync off):
+
+| Review scene | Entities | Frames per second |
+| --- | --- | --- |
+| `city_neighbourhood` (the City save) | 62,656 → 31,605 | ~47 → ~81 |
+| `city`, the whole district | ~82,000 → 42,569 | 30-35 → 60 |
+
+Draw calls were not counted. Eevee renders a 1280 x 720 review view in about 30 s; that is a preview cost.

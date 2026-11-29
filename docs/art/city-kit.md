@@ -41,8 +41,9 @@ glowing at once.
 ## Light
 
 - **Living light is jellyfish and fairies**: a bright opaque core plus a separate translucent
-  halo shell (alpha 0.2 to 0.4). Every core and halo is its own mesh and material, authored at
-  peak; the game's audio clock drives breathing. Nothing animates on its own timer.
+  halo shell (alpha 0.2 to 0.4). Every core and halo has its own material (so its own
+  primitive in the glb), authored at peak; the game's audio clock drives breathing. Nothing
+  animates on its own timer.
 - **Accents belong to flora**: bells are cyan `#33ffd9`, vein leaves magenta `#ff4dd9`,
   tendrils green `#8cd933`, motes all three.
 - **Machines carry amber `#ffb350` only**: the instrument pedestal, the pump house, the
@@ -88,7 +89,14 @@ glowing at once.
 
 Flat, portable PBR with no textures (the style guide's rule). Materials are shared by name
 across the kit (`City_<name>`). Each declares its Steam Audio preset as glTF material extras
-`acoustic`, and large near-level meshes also carry it as node extras (what the game reads).
+`acoustic`.
+
+**Each piece's level is one mesh node** with a primitive per material
+(`city_kit.merge_levels`, 2026-11-29): the game spawns an entity per node and per primitive,
+and the district was CPU-bound on entity count (halving them took the City save from ~47
+to ~81 fps). Steam Audio reads the class from the node, so a piece's near level carries the
+class of its largest tagged surface: a facade is brick, a bridge rock, a tree wood; plants and
+glow carry none. Cores and halos remain separate materials, so separate primitives.
 
 | Material | sRGB | Acoustic |
 | --- | --- | --- |
