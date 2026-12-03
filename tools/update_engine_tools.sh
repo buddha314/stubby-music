@@ -17,9 +17,12 @@ shared=(
     tools/bevy_main_forks.py
     tools/timed_play.py
     tools/update_engine_tools.sh
+    tools/test_update_engine_tools.py
     tools/check_skills.py
     tools/jackdaw_lods.py
     tools/test_jackdaw_lods.py
+    tools/build_steam_audio_sdk.sh
+    tools/steam-audio-sdk.lock
     docs/ENGINE-UPDATES.md
     # Stack-level agent skills (true of every game on this stack; AGENTS.md *Agents*).
     .agents/skills/updating-the-engine/SKILL.md
@@ -30,6 +33,14 @@ shared=(
 if [[ "$template" == "$repo_dir" ]]; then
     echo "This is the template itself; nothing to copy." >&2
     exit 0
+fi
+# The template's list may have grown: take its version of this script first, then run
+# that, so one run copies every file it names (UPDATE_ENGINE_TOOLS_SELF stops a loop).
+self=tools/update_engine_tools.sh
+if [[ -z "${UPDATE_ENGINE_TOOLS_SELF:-}" ]] && ! cmp -s "${template}/${self}" "${repo_dir}/${self}"; then
+    install -D -m "$(stat -c %a "${template}/${self}")" "${template}/${self}" "${repo_dir}/${self}"
+    echo "Updated ${self} from the template; running the new version." >&2
+    UPDATE_ENGINE_TOOLS_SELF=1 exec bash "${repo_dir}/${self}" "$template"
 fi
 git -C "$template" diff --quiet HEAD -- "${shared[@]}" \
     || echo "warning: $template has uncommitted changes to the shared tools" >&2

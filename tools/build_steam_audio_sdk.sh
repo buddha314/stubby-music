@@ -2,16 +2,19 @@
 set -euo pipefail
 
 # Build Steam Audio's native library from pinned source (tools/steam-audio-sdk.lock), in
-# its minimal configuration with Intel IPP and the other proprietary back ends off; never
-# Valve's prebuilt binary. Prints the directory holding libphonon.so on stdout (build
-# output goes to stderr).
+# its minimal configuration with Intel IPP and the other proprietary back ends (Embree,
+# RadeonRays, TrueAudio Next) off. Never Valve's prebuilt binary: Valve's release builds
+# link Intel IPP, which is under Intel's own licence, not Apache-2.0. Prints the directory
+# holding libphonon.so on stdout (build output goes to stderr). Linux x64 only.
 #
 # The build lives in a per-user cache, ~/.cache/steam-audio-source/<commit>/ (or
 # $STEAMAUDIO_CACHE_DIR), outside any checkout: it survives `cargo clean` and serves every
-# clone and worktree (stubby-music-grotto too). crates/stubby_audio/build.rs runs this
+# clone, worktree and game on the same pin. The audio crate's build script runs this
 # script when the library is missing, so a plain `cargo build` on a fresh machine builds
-# it once (a few minutes; needs cmake, a C++ compiler, git and network). Later runs only
-# check the cache, and rebuild when a pinned input changes. --force rebuilds.
+# it once (a few minutes; needs cmake, a C++ compiler, git, python3 and network). Later
+# runs only check the cache, and rebuild when a pinned input changes. --force rebuilds.
+#
+# Shared byte for byte with every game (tools/update_engine_tools.sh).
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 lock_file="$repo_root/tools/steam-audio-sdk.lock"
 cache_root="${STEAMAUDIO_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/steam-audio-source}"
@@ -80,11 +83,12 @@ expected_manifest="$(sed -n 's/.*"dependency_manifest_sha256": "\([^"]*\)".*/\1/
 # Steam Audio 4.8.1 predates the current CMake policy version and modern
 # GCC warnings-as-errors. Apply compatibility flags only inside this opt-in build.
 mkdir -p "$cache_root/cmake-compat" "$cache_root"
-cat > "$cache_root/cmake-compat/cmake" <<'WRAPPER'
+real_cmake="$(command -v cmake)"
+cat > "$cache_root/cmake-compat/cmake" <<WRAPPER
 #!/usr/bin/env bash
 export CMAKE_POLICY_VERSION_MINIMUM=3.5
-export CXXFLAGS="${CXXFLAGS:+$CXXFLAGS }-Wno-error=unused-but-set-variable"
-exec /usr/bin/cmake "$@"
+export CXXFLAGS="\${CXXFLAGS:+\$CXXFLAGS }-Wno-error=unused-but-set-variable"
+exec "${real_cmake}" "\$@"
 WRAPPER
 chmod +x "$cache_root/cmake-compat/cmake"
 
