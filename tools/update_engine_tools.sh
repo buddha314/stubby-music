@@ -20,6 +20,8 @@ shared=(
     tools/check_skills.py
     tools/jackdaw_lods.py
     tools/test_jackdaw_lods.py
+    tools/build_steam_audio_sdk.sh
+    tools/steam-audio-sdk.lock
     docs/ENGINE-UPDATES.md
     # Stack-level agent skills (true of every game on this stack; AGENTS.md *Agents*).
     .agents/skills/updating-the-engine/SKILL.md
