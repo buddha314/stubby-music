@@ -1,18 +1,28 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# Explicit native SDK provisioning. This script is never called by Cargo/build.rs.
+# Build Steam Audio's native library from pinned source (tools/steam-audio-sdk.lock), in
+# its minimal configuration with Intel IPP and the other proprietary back ends off; never
+# Valve's prebuilt binary. Prints the directory holding libphonon.so on stdout (build
+# output goes to stderr).
+#
+# The build lives in a per-user cache, ~/.cache/steam-audio-source/<commit>/ (or
+# $STEAMAUDIO_CACHE_DIR), outside any checkout: it survives `cargo clean` and serves every
+# clone and worktree (stubby-music-grotto too). crates/stubby_audio/build.rs runs this
+# script when the library is missing, so a plain `cargo build` on a fresh machine builds
+# it once (a few minutes; needs cmake, a C++ compiler, git and network). Later runs only
+# check the cache, and rebuild when a pinned input changes. --force rebuilds.
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 lock_file="$repo_root/tools/steam-audio-sdk.lock"
-cache_root="${STEAMAUDIO_CACHE_DIR:-$repo_root/target/native/steam-audio}"
+cache_root="${STEAMAUDIO_CACHE_DIR:-${XDG_CACHE_HOME:-$HOME/.cache}/steam-audio-source}"
 sdk_commit="$(sed -n 's/.*"commit": "\([^"]*\)".*/\1/p' "$lock_file")"
 sdk_repo="$(sed -n 's/.*"repository": "\([^"]*\)".*/\1/p' "$lock_file")"
 artifact="$cache_root/$sdk_commit/lib/linux-x64/libphonon.so"
 manifest="$cache_root/$sdk_commit/build-inputs.txt"
 source_dir="${STEAMAUDIO_SOURCE_DIR:-$cache_root/source-$sdk_commit}"
 
-command -v cmake >/dev/null || { echo "cmake is required" >&2; exit 1; }
-command -v c++ >/dev/null || { echo "a C++ compiler is required" >&2; exit 1; }
+command -v cmake >/dev/null || { echo "cmake is required to build Steam Audio (Fedora: sudo dnf install cmake)" >&2; exit 1; }
+command -v c++ >/dev/null || { echo "a C++ compiler is required to build Steam Audio (Fedora: sudo dnf install gcc-c++)" >&2; exit 1; }
 
 input_fingerprint() {
   {
@@ -40,16 +50,29 @@ if [[ "${1:-}" != "--force" && -f "$artifact" && -f "$manifest" ]] && \
   fi
 fi
 
+# Builds run this concurrently (cargo run beside the editor's Play, several worktrees):
+# one builds, the others wait, then find it current.
+mkdir -p "$cache_root"
+exec 9>"$cache_root/.lock"
+flock 9
+if [[ "${1:-}" != "--force" && -f "$artifact" && -f "$manifest" ]] && \
+   grep -qx "input_sha256=$fingerprint" "$manifest" && \
+   [[ "$(sha256sum "$artifact" | cut -d ' ' -f 1)" == "$(sed -n 's/^artifact_sha256=//p' "$manifest")" ]]; then
+  echo "Steam Audio $sdk_commit was built meanwhile; reusing it." >&2
+  printf '%s\n' "$(dirname "$artifact")"
+  exit 0
+fi
+
 if [[ ! -d "$source_dir/.git" ]]; then
   mkdir -p "$(dirname "$source_dir")"
-  git clone --filter=blob:none "$sdk_repo" "$source_dir"
+  git clone --filter=blob:none "$sdk_repo" "$source_dir" >&2
 fi
 if ! git -C "$source_dir" cat-file -e "$sdk_commit^{commit}" 2>/dev/null; then
-  git -C "$source_dir" fetch --tags --force origin
+  git -C "$source_dir" fetch --tags --force origin >&2
 fi
 actual_commit="$(git -C "$source_dir" rev-parse "$sdk_commit^{commit}")"
 [[ "$actual_commit" == "$sdk_commit" ]] || { echo "SDK commit mismatch" >&2; exit 1; }
-git -C "$source_dir" checkout --detach "$sdk_commit"
+git -C "$source_dir" checkout --detach "$sdk_commit" >&2
 actual_manifest="$(sha256sum "$source_dir/core/build/dependencies.json" | cut -d ' ' -f 1)"
 expected_manifest="$(sed -n 's/.*"dependency_manifest_sha256": "\([^"]*\)".*/\1/p' "$lock_file")"
 [[ "$actual_manifest" == "$expected_manifest" ]] || { echo "Dependency manifest hash mismatch" >&2; exit 1; }
@@ -72,7 +95,7 @@ chmod +x "$cache_root/cmake-compat/cmake"
   done && \
   PATH="$cache_root/cmake-compat:$PATH" python3 build.py \
     --platform linux --architecture x64 --configuration release \
-    --minimal --operation ci_build)
+    --minimal --operation ci_build) >&2
 
 source_artifact="$source_dir/core/bin/lib/linux-x64/libphonon.so"
 [[ -f "$source_artifact" ]] || { echo "Steam Audio build did not produce libphonon.so" >&2; exit 1; }

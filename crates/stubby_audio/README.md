@@ -45,29 +45,23 @@ engine crate keeps it optional; `stubby_game` and `stubby_jackdaw` enable spatia
 by default:
 
 ```sh
-cargo build -p stubby_audio --features audionimbus   # after tools/build_steam_audio_sdk.sh
+cargo build -p stubby_audio --features audionimbus
 ```
 
-The native Steam Audio 4.8.1 library is built once by `tools/build_steam_audio_sdk.sh`
-(outside Cargo); build scripts link it and record it in the binaries' run path. The
-standard game launch builds or checks it:
-
-```sh
-tools/run_game.sh --seed=42
-```
-
-The helper stores the SDK beneath `target/native/steam-audio/`, skips the build when
-the pinned source, dependency manifest, build script, toolchain, configuration and
-artifact hash are unchanged, and rebuilds when any of those inputs change. Use
-`tools/build_steam_audio_sdk.sh --force` to rebuild explicitly. It is not called from
-Cargo, so ordinary builds do not pay this build cost. Build scripts (`steam_audio_lib.rs`)
-point the linker at that cache and put it in the binaries' run path, so direct Cargo
-builds and runs need no `STEAMAUDIO_LIB_DIR` or `LD_LIBRARY_PATH`; setting
-`STEAMAUDIO_LIB_DIR` names a prebuilt library directly, and `STEAMAUDIO_CACHE_DIR` moves
-the cache (worktrees can share one, e.g. `~/.cache/stubby-steam-audio`). The source
-build uses Steam Audio's minimal configuration
-with IPP disabled; do not enable AudioNimbus `auto-install` in reproducible or offline
-builds.
+The native Steam Audio 4.8.1 library is built from pinned source by
+`tools/build_steam_audio_sdk.sh`, into a per-user cache,
+`~/.cache/steam-audio-source/<commit>/` (`STEAMAUDIO_CACHE_DIR` moves it), so it survives
+`cargo clean` and every clone and worktree shares it. When the library is missing, this
+crate's build script runs the helper itself, so the first build on a machine takes a few
+minutes and needs cmake, a C++ compiler, git and network; later builds only check the
+cache. The helper skips the build when the pinned source, dependency manifest, build
+script, toolchain, configuration and artifact hash are unchanged, and rebuilds when any
+of those inputs change (`--force` rebuilds explicitly); concurrent builds wait on one
+lock. Build scripts (`steam_audio_lib.rs`) point the linker at that cache and put it in
+the binaries' run path, so direct Cargo builds and runs need no `STEAMAUDIO_LIB_DIR` or
+`LD_LIBRARY_PATH`; setting `STEAMAUDIO_LIB_DIR` names a library directly and never
+builds. The source build uses Steam Audio's minimal configuration with IPP disabled;
+never take Valve's prebuilt library, and do not enable AudioNimbus `auto-install`.
 `cargo check` validates Rust code but does not link the native library. Windows and
 macOS packaging, device-restart handling, spatial voice budgeting, and environmental
 scene simulation remain in progress. The node adapter buffers fixed AudioNimbus blocks
@@ -98,7 +92,6 @@ two-source shared-bus spike are documented in `docs/research/spatial-audio-alter
 To launch the Jackdaw development game with the spatial audio demo:
 
 ```sh
-tools/build_steam_audio_sdk.sh
 cargo run -p stubby_jackdaw --features dev -- --audio-demo
 ```
 

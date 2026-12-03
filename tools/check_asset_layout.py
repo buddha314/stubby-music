@@ -1,17 +1,31 @@
 #!/usr/bin/env python3
-"""Resolve runtime model/prefab references after asset moves (no editor needed)."""
+"""Every asset a scene or data file names must exist (reduce-release-size 2.2).
+
+Ported from stubby-music's check: it reads every `.bsn` scene and `.json` file under
+`assets/`, finds each string that names an asset file (a model, scene, texture or
+sound, with an optional `#Label`), and fails naming the file and the reference when the
+asset is not there. A broken reference otherwise shows up only as an empty spot or a
+silent sound in the game, or not until a player hits it.
+
+    python3 tools/check_asset_layout.py            # this game's assets/
+    python3 tools/check_asset_layout.py <assets>   # another folder (tests)
+"""
 from pathlib import Path
 import json
 import re
 import sys
 
 ROOT = Path(__file__).resolve().parents[1]
-REFERENCE = re.compile(r"^[\w./-]+\.(?:glb|bsn)(?:#Scene\d+)?$")
+EXTENSIONS = ('glb', 'gltf', 'bsn', 'png', 'jpg', 'jpeg', 'ktx2', 'ogg', 'wav', 'flac')
+REFERENCE = re.compile(r'^[\w./-]+\.(?:' + '|'.join(EXTENSIONS) + r')(?:#[\w./-]+)?$')
+QUOTED = re.compile(r'"([^"\n]+)"')
 
 
 def references(value):
-    if isinstance(value, str) and REFERENCE.fullmatch(value):
-        yield value
+    """Asset references anywhere in parsed JSON."""
+    if isinstance(value, str):
+        if REFERENCE.fullmatch(value):
+            yield value
     elif isinstance(value, dict):
         for key, child in value.items():
             yield from references(key)
@@ -27,37 +41,29 @@ def check(assets):
         if not file.is_file():
             continue
         if file.suffix == '.json':
-            refs = references(json.loads(file.read_text()))
+            try:
+                refs = list(references(json.loads(file.read_text())))
+            except json.JSONDecodeError as error:
+                errors.append(f'{file.relative_to(assets)}: not JSON ({error})')
+                continue
         elif file.suffix == '.bsn':
-            refs = re.findall(r'(?:path|source):\s*"([^"\n]+\.(?:glb|bsn))"', file.read_text())
+            refs = [s for s in QUOTED.findall(file.read_text()) if REFERENCE.fullmatch(s)]
         else:
             continue
         for ref in refs:
             path = ref.split('#', 1)[0]
-            target = assets / path
-            # Jackdaw prepare creates this ignored procedural floor, not an authored model.
-            if path == "generated/mudflat.glb":
-                continue
-            if not target.is_file():
+            if not (assets / path).is_file():
                 errors.append(f'{file.relative_to(assets)}: missing {ref}')
-    for old in ('models', 'prefabs'):
-        if (assets / old).exists():
-            errors.append(f'{old}/: split asset directory must not return')
-    for model in sorted(assets.rglob('*.glb')):
-        # The same ignored, generated floor as above.
-        if model.relative_to(assets).as_posix() == "generated/mudflat.glb":
-            continue
-        if model.parent.name != model.stem:
-            errors.append(f'{model.relative_to(assets)}: model must live in its asset folder')
     return errors
 
 
 def main():
-    errors = check(ROOT / 'assets')
+    assets = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'assets'
+    errors = check(assets)
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
-    print('Asset layout passed: profile, collider and prefab references resolve.')
+    print('Asset references resolve.')
     return 0
 
 

@@ -29,6 +29,9 @@ steamworks = "0.13.1"
 # Steam in Bevy: start-up, and every callback as a message. No Bevy-main release:
 # [patch.crates-io] swaps in our fork (bevy_main_forks.json).
 bevy-steamworks = "0.17.0"
+# Crash reports: each frame's address, for symbolising a stripped release offline
+# (stubby_game::diagnostics, tools/symbolize_crash.sh; from the template).
+backtrace = "0.3"
 
 # Jackdaw crates from the buddha314 fork, at the revision compatibility.json records
 # (tools/jackdaw.sh sync rewrites `rev`; tools/jackdaw.sh link builds against ~/src/jackdaw).
@@ -41,6 +44,14 @@ jackdaw_bsn = { git = "https://github.com/buddha314/jackdaw.git", rev = "39af09e
 [profile.dev]
 debug = 0
 opt-level = 1
+
+# What players get (tools/build_release.sh; the template's reduce-release-size): whole-program
+# optimisation makes the executable about a quarter smaller, at about five times the build
+# time, so only release builds pay it; `cargo build --release` stays quick.
+[profile.shipping]
+inherits = "release"
+lto = "fat"
+codegen-units = 1
 
 [profile.dev.package."*"]
 opt-level = 3

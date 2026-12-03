@@ -47,24 +47,14 @@ pub const QUICKSAVE: &str = "quicksave";
 // --- Glue: what the module needs from its crate --- //
 // (stubby-music: copied from the template, us-outpost-31; only this block differs.)
 
-/// The player's data folder (saves go in its `saves/`). Where stubby kept saves before
-/// adopting the template's module, so a player's quicksave stays found.
+/// The player's data folder (saves go in its `saves/`).
 fn data_dir() -> Option<PathBuf> {
-    let base = if cfg!(target_os = "windows") {
-        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
-    } else if cfg!(target_os = "macos") {
-        std::env::var_os("HOME").map(|h| PathBuf::from(h).join("Library/Application Support"))
-    } else {
-        std::env::var_os("XDG_DATA_HOME")
-            .map(PathBuf::from)
-            .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local/share")))
-    };
-    base.map(|base| base.join(crate::settings::APP_ID))
+    crate::diagnostics::data_dir()
 }
 
 /// The game's asset folder (shipped saves are in its `saves/`).
 fn asset_root() -> PathBuf {
-    PathBuf::from(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"))
+    crate::asset_root()
 }
 
 /// Before a relaunch: keep the player's settings.

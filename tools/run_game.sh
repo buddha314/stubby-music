@@ -7,7 +7,8 @@
 #
 # Other flags go to the game: --world-config=<file>, --scene=<file.bsn>, --screenshot=<png>,
 # --no-seeded-layout, --layout-review=<dir>, --audio-demo and the review flags (see README).
-# The first run builds the pinned Steam Audio SDK into target/native/; later runs only check it.
+# The first run on a machine builds the pinned Steam Audio SDK into ~/.cache/steam-audio-source/;
+# later runs only check it.
 set -euo pipefail
 
 repo_root="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
