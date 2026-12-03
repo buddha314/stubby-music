@@ -12,6 +12,9 @@
 #   tools/jackdaw.sh link|unlink        build against the local editor checkout, or the pin
 #   tools/jackdaw.sh check    the pins and the shared checkout agree (changes nothing)
 #
+# open, prepare and check also report shared tools that differ from the template's
+# (tools/update_engine_tools.sh --check); in a terminal you are offered the update.
+#
 # JACKDAW_SOURCE overrides the shared checkout (default: ../jackdaw beside this repo).
 #
 # This file is shared, byte for byte, by every game made from the template
@@ -29,6 +32,8 @@ cli_path="${source_dir}/target/debug/jd"
 cd "$repo_dir"
 command_name="${1:-open}"
 check() { python3 "${repo_dir}/tools/check_engine_pins.py" --source "$source_dir" "$@"; }
+# Report shared tools that differ from the template; never stops the command.
+engine_tools_current() { bash "${repo_dir}/tools/update_engine_tools.sh" --check >&2 || true; }
 game_env() { :; }
 game_prepare() { :; }
 game_ready() { return 0; }
@@ -92,9 +97,11 @@ elif [[ "$command_name" != sync ]]; then
 fi
 case "$command_name" in
     check)
+        engine_tools_current
         exit 0
         ;;
     prepare)
+        engine_tools_current
         game_env
         # A shared binary update must not replace an editor someone is running.
         python3 - "$source_dir" <<'PYIDLE'
@@ -152,6 +159,7 @@ PYRECEIPT
         exec "$cli_path" "$command_name" --project "$repo_dir"
         ;;
     open)
+        engine_tools_current
         game_env
         if [[ ! -f "${repo_dir}/.jackdaw/editor-build.json" ]] || ! game_ready; then
             "$0" prepare

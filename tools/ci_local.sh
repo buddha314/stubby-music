@@ -12,6 +12,7 @@ step "Agent skills (.agents/skills, .claude/skills link)"; python3 tools/check_s
 step "Version consistency";        python3 tools/check_engine_pins.py
 step "Version-check regression";   python3 tools/test_engine_pins.py
 step "Shared-tools copy regression"; python3 tools/test_update_engine_tools.py
+step "Shared engine tools current (report only)"; ENGINE_TOOLS_NO_PROMPT=1 tools/update_engine_tools.sh --check || true
 step "cargo-deny: layering, licenses, advisories, sources (deny.toml)"
 command -v cargo-deny >/dev/null || { echo "install it: cargo install cargo-deny --locked --version 0.20.2"; exit 1; }
 cargo deny --log-level error check
