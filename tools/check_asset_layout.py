@@ -19,6 +19,8 @@ ROOT = Path(__file__).resolve().parents[1]
 EXTENSIONS = ('glb', 'gltf', 'bsn', 'png', 'jpg', 'jpeg', 'ktx2', 'ogg', 'wav', 'flac')
 REFERENCE = re.compile(r'^[\w./-]+\.(?:' + '|'.join(EXTENSIONS) + r')(?:#[\w./-]+)?$')
 QUOTED = re.compile(r'"([^"\n]+)"')
+# Not committed: `tools/jackdaw.sh prepare` exports this procedural floor (game_hooks.sh).
+GENERATED = {'generated/mudflat.glb'}
 
 
 def references(value):
@@ -52,14 +54,27 @@ def check(assets):
             continue
         for ref in refs:
             path = ref.split('#', 1)[0]
-            if not (assets / path).is_file():
+            if path not in GENERATED and not (assets / path).is_file():
                 errors.append(f'{file.relative_to(assets)}: missing {ref}')
+    return errors
+
+
+def stubby_layout(assets):
+    """Stubby's own layout rules, beyond the template's: one folder per asset."""
+    errors = []
+    for old in ('models', 'prefabs'):
+        if (assets / old).exists():
+            errors.append(f'{old}/: split asset directory must not return')
+    for model in sorted(assets.rglob('*.glb')):
+        relative = model.relative_to(assets).as_posix()
+        if relative not in GENERATED and model.parent.name != model.stem:
+            errors.append(f'{relative}: model must live in its asset folder')
     return errors
 
 
 def main():
     assets = Path(sys.argv[1]) if len(sys.argv) > 1 else ROOT / 'assets'
-    errors = check(assets)
+    errors = check(assets) + stubby_layout(assets)
     if errors:
         print('\n'.join(errors), file=sys.stderr)
         return 1
