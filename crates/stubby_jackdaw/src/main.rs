@@ -4,10 +4,24 @@ mod prefab_bridge;
 mod seeded_layout;
 
 fn main() -> AppExit {
-    let plugins = DefaultPlugins.set(AssetPlugin {
-        file_path: format!("{}/../../assets", env!("CARGO_MANIFEST_DIR")),
-        ..default()
-    });
+    // A panic leaves a crash report in the player's data folder (stubby_game::diagnostics).
+    stubby_game::diagnostics::install_crash_reports();
+    // `--crash-test`: crash on purpose, to check a build's crash reports end to end
+    // (shipping-a-release: the report is written and tools/symbolize_crash.sh reads it).
+    if std::env::args().any(|arg| arg == "--crash-test") {
+        panic!("crash test (--crash-test)");
+    }
+    let plugins = DefaultPlugins
+        .set(AssetPlugin {
+            // This checkout's assets/, or assets/ beside an installed executable.
+            file_path: stubby_game::asset_root().to_string_lossy().into_owned(),
+            ..default()
+        })
+        // The log also goes to a file per run, for players to send with a report.
+        .set(bevy::log::LogPlugin {
+            custom_layer: stubby_game::diagnostics::file_log_layer,
+            ..default()
+        });
     let plugins = jackdaw_runtime::maybe_windowless(plugins);
     // `--load=<slot>`: the save names the scene and seed (add-save-slots). Saves from
     // before the template's format are converted as they are read.
@@ -101,6 +115,7 @@ fn main() -> AppExit {
         .add_plugins(plugins)
         .add_plugins(stubby_jackdaw::net::physics_plugins(mode))
         .add_plugins(stubby_game::settings::SettingsPersistencePlugin)
+        .add_plugins(stubby_game::diagnostics::DiagnosticsPlugin)
         .add_plugins(jackdaw_runtime::JackdawPlugin)
         .add_plugins(stubby_jackdaw::DesertPlugin { seed })
         .add_plugins(prefab_bridge::PrefabBridgePlugin)

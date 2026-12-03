@@ -19,6 +19,7 @@ mod campfire;
 mod collectibles;
 mod crafting_screen;
 pub mod designer;
+pub mod diagnostics;
 mod hud;
 mod inventory_screen;
 pub mod menus;
@@ -187,4 +188,21 @@ impl Plugin for PromptToolsPlugin {
             .prompt_action::<Faster>()
             .prompt_action::<KeepCrafting>();
     }
+}
+
+/// Where assets are read from.
+///
+/// Running from this checkout (`cargo run`, the editor's Play): the repository's
+/// `assets/`, whatever directory the binary starts in. An installed build
+/// (`tools/build_release.sh`, a Steam depot): `assets/` beside the executable; the build
+/// machine's path does not exist on a player's machine. From the template.
+pub fn asset_root() -> std::path::PathBuf {
+    let checkout = std::path::Path::new(concat!(env!("CARGO_MANIFEST_DIR"), "/../../assets"));
+    if checkout.is_dir() {
+        return checkout.to_path_buf();
+    }
+    std::env::current_exe()
+        .ok()
+        .and_then(|exe| exe.parent().map(|dir| dir.join("assets")))
+        .unwrap_or_else(|| "assets".into())
 }

@@ -18,7 +18,7 @@ fn main() {
     }
     let default_plugins = DefaultPlugins
         .set(AssetPlugin {
-            file_path: format!("{}/../../assets", env!("CARGO_MANIFEST_DIR")),
+            file_path: stubby_game::asset_root().to_string_lossy().into_owned(),
             ..default()
         })
         .set(WindowPlugin {

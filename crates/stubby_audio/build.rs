@@ -4,6 +4,19 @@ fn main() {
     if std::env::var_os("CARGO_FEATURE_AUDIONIMBUS").is_none() {
         return;
     }
+    // Windows (tools/build_release.sh windows): phonon.lib from STEAMAUDIO_LIB_DIR, and
+    // phonon.dll found beside the .exe at run time.
+    if std::env::var("TARGET")
+        .unwrap_or_default()
+        .contains("windows")
+    {
+        if let Some(dir) = std::env::var_os("STEAMAUDIO_LIB_DIR") {
+            let dir = std::path::PathBuf::from(dir);
+            println!("cargo::rustc-link-search=native={}", dir.display());
+        }
+        return;
+    }
+    build_steam_audio_if_missing();
     let Some(dir) = steam_audio_lib_dir() else {
         return;
     };

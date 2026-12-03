@@ -64,8 +64,19 @@ pub struct MenusPlugin;
 
 impl Plugin for MenusPlugin {
     fn build(&self, app: &mut App) {
+        // A crash last time: the main menu says where its report is (diagnostics).
+        let notice = app
+            .world()
+            .get_resource::<crate::diagnostics::LastCrash>()
+            .map(|crash| {
+                format!(
+                    "The game closed unexpectedly last time. A crash report was saved to {}",
+                    crash.0.display()
+                )
+            })
+            .unwrap_or_default();
         app.insert_resource(SettingsFrom(Screen::MainMenu))
-            .init_resource::<Notice>()
+            .insert_resource(Notice(notice))
             .add_systems(
                 Startup,
                 (spawn_loading, spawn_main_menu, spawn_settings, spawn_ended),

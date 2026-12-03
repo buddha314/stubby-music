@@ -46,14 +46,11 @@ enum Kind {
 
 impl CityColliders {
     fn load() -> Self {
-        let path = concat!(
-            env!("CARGO_MANIFEST_DIR"),
-            "/../../assets/structures/city/colliders.json"
-        );
-        match std::fs::read_to_string(path) {
+        let path = stubby_game::asset_root().join("structures/city/colliders.json");
+        match std::fs::read_to_string(&path) {
             Ok(text) => Self(parse(&text)),
             Err(error) => {
-                warn!("City colliders not loaded ({path}): {error}");
+                warn!("City colliders not loaded ({}): {error}", path.display());
                 Self::default()
             }
         }
