@@ -24,6 +24,7 @@ mod hud;
 mod inventory_screen;
 pub mod menus;
 pub mod multiplayer;
+pub mod pipelines;
 mod storage_screen;
 /// The multiplayer session (`stubby_net`), for the binaries.
 pub use stubby_net as net;

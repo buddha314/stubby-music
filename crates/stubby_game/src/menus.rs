@@ -14,11 +14,12 @@ use stubby_core::{Screen, ScreenMode};
 use stubby_ui::style::{AMBER, BACKDROP, EDGE, INK, MUTED, PANEL};
 
 use crate::multiplayer;
+use crate::pipelines::{Pipelines, PipelinesPlugin, Settle, WarmUp};
 use crate::settings::{self, AudioSettings, GraphicsSettings};
 
 const BUTTON: Color = Color::srgba(0.09, 0.085, 0.075, 1.0);
-/// How long loading waits for the world before going on anyway.
-const LOADING_TIMEOUT_SECS: f32 = 20.0;
+/// How long loading waits for the world and its shaders before going on anyway.
+const LOADING_TIMEOUT_SECS: f32 = 30.0;
 
 /// Start at the main menu (with a loading screen first). Inserted by the binaries for a
 /// plain launch; absent, the game starts in the world as it always has.
@@ -75,6 +76,9 @@ impl Plugin for MenusPlugin {
                 )
             })
             .unwrap_or_default();
+        if !app.is_plugin_added::<PipelinesPlugin>() {
+            app.add_plugins(PipelinesPlugin);
+        }
         app.insert_resource(SettingsFrom(Screen::MainMenu))
             .insert_resource(Notice(notice))
             .add_systems(
@@ -130,26 +134,49 @@ pub fn restart_to_menu(exit: &mut MessageWriter<AppExit>, commands: &mut Command
     exit.write(AppExit::Success);
 }
 
+/// Loading ends once the world is up and the render pipelines it (and any [`WarmUp`])
+/// asked for have compiled and stopped coming (add-shader-warmup, from the template).
+/// Without a renderer there are no [`Pipelines`] and nothing to wait for.
+#[allow(clippy::too_many_arguments)]
 fn finish_loading(
     time: Res<Time<Real>>,
     ready: Option<Res<WorldReady>>,
     awaiting: Option<Res<AwaitScene>>,
     restoring: Option<Res<crate::saves::PendingLoad>>,
+    pipelines: Option<Res<Pipelines>>,
+    warm_ups: Query<Entity, With<WarmUp>>,
     mut frames: Local<u32>,
+    mut settle: Local<Settle>,
     mut screens: ResMut<ScreenMode>,
+    mut commands: Commands,
 ) {
     if screens.open != Some(Screen::Loading) {
         return;
     }
     *frames += 1;
     // A save being opened holds the loading screen until the player stands in it.
-    let ready = (ready.is_some() || (awaiting.is_none() && *frames > 5)) && restoring.is_none();
+    let world = (ready.is_some() || (awaiting.is_none() && *frames > 5)) && restoring.is_none();
+    let pipelines = pipelines.map(|p| *p);
+    let shaders = world && pipelines.is_none_or(|p| settle.update(p));
     let timed_out = time.elapsed_secs() > LOADING_TIMEOUT_SECS;
-    if timed_out && !ready {
+    if timed_out && !world {
         warn!("No world after {LOADING_TIMEOUT_SECS} s; showing the menu anyway");
+    } else if timed_out && !shaders {
+        warn!(
+            "{} render pipelines still compiling after {LOADING_TIMEOUT_SECS} s; \
+             showing the menu anyway (expect a hitch)",
+            pipelines.map_or(0, |p| p.waiting)
+        );
     }
-    if ready || timed_out {
-        info!("World ready after {:.1} s: main menu", time.elapsed_secs());
+    if shaders || timed_out {
+        info!(
+            "World ready after {:.1} s, {} render pipelines: main menu",
+            time.elapsed_secs(),
+            pipelines.map_or(0, |p| p.total)
+        );
+        for entity in &warm_ups {
+            commands.entity(entity).despawn();
+        }
         screens.open = Some(Screen::MainMenu);
     }
 }
@@ -803,6 +830,40 @@ mod tests {
         app.insert_resource(WorldReady);
         app.update();
         assert_eq!(open(&app), Some(Screen::MainMenu));
+    }
+
+    const COMPILING: Pipelines = Pipelines {
+        total: 12,
+        waiting: 3,
+    };
+    const COMPILED: Pipelines = Pipelines {
+        total: 12,
+        waiting: 0,
+    };
+
+    #[test]
+    fn loading_waits_for_shaders_after_the_world() {
+        let mut app = app(true);
+        app.insert_resource(AwaitScene).insert_resource(COMPILING);
+        let warm_up = app.world_mut().spawn(WarmUp).id();
+        app.insert_resource(WorldReady);
+        for _ in 0..50 {
+            app.update();
+        }
+        assert_eq!(
+            open(&app),
+            Some(Screen::Loading),
+            "pipelines still compiling"
+        );
+        app.insert_resource(COMPILED);
+        for _ in 0..crate::pipelines::SETTLE_FRAMES + 2 {
+            app.update();
+        }
+        assert_eq!(open(&app), Some(Screen::MainMenu));
+        assert!(
+            app.world().get_entity(warm_up).is_err(),
+            "warm-ups go with the loading screen"
+        );
     }
 
     #[test]
