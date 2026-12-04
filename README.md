@@ -49,6 +49,13 @@ cargo run -- --no-steam                # the menu without touching Steam (for ch
 A plain launch starts Steam if it is running (as Valve's test app 480, Spacewar, until
 stubby has its own app), so the menu's Host on Steam works and invites join.
 
+The loading screen before the menu waits until the world's shaders have compiled, so
+the desert does not stutter as it first appears (`crates/stubby_game/src/pipelines.rs`,
+from the us-outpost-31 template's add-shader-warmup). Shaders are compiled on the
+player's machine because they are specific to its GPU and driver. Steam's shader
+pre-caching and the driver's cache make later launches faster. Something first drawn
+mid-game can be spawned in view during loading with `WarmUp`.
+
 To save a preview after shader warmup, append
 `--screenshot=/tmp/stubby-desert-preview.png` to the game arguments.
 
