@@ -195,3 +195,34 @@ export); `tools/ci_local.sh` (cargo-deny, one Bevy, clippy, tests, `jd doctor`);
 `jackdaw.sh build` (628 components); one 20 s Play via `jackdaw_timed_test.py --play`,
 which reached `running` with no panics. Pins unchanged: Jackdaw `39af09e3`, Bevy
 `526f9e40`.
+
+## Bevy main's tip, `12d8cb54` (2026-12-19)
+
+Jackdaw `39af09e3` → `0f887f57`, Bevy `526f9e40` → `12d8cb54`, Rust 1.99 → 1.100. The glam
+0.34 wall is gone: `buddha314/glamx` is new, and `glam_matrix_extras`, `avian`,
+`lightyear` and `bevy_mod_outline` carry ports on `bevy-main-base`. All our forks build at
+Bevy's tip, so there is no avian ceiling below it today. Jackdaw's
+`docs/upgrading-bevy.md` log has the details.
+
+Ported here:
+
+- glTF nodes and meshes are values in `Gltf`, linked by index
+  (`stubby_jackdaw::model_part_bindings`), and so are named animations
+  (`stubby_world::prefab_presentation`).
+- Animated models are posed in the new `AnimationApply` schedule, before `PostUpdate`. Our
+  posing and clock seeking moved there; left in `PostUpdate` they would lag a frame.
+- Bevy picks an asset loader by file extension alone, so the recorder's `SampleLoader`
+  now claims `.wav`. It can because the game has no `bevy_audio`.
+
+Checked: `cargo check --workspace --all-targets`; `cargo test --workspace`. Six tests fail,
+identically on `main` before this change: three in `stubby_game::resources`,
+`the_whole_game_assembles`, `saved_prefabs_become_live_runtime_assets` (`city_agave`) and
+`model_owned_lod_metadata_resolves_after_asset_moves` (the city kit has no `.glb.meta`).
+`tools/ci_local.sh` passes, and one 20-second Play reached `running` with no panics.
+
+Rust 1.100's cargo lays build folders out differently, so `steam_api_lib.rs` and
+`build_release.sh` look for `libsteam_api.so` in both layouts. `serde_json` moved to
+1.0.157 for three advisories (RUSTSEC-2026-0649, -0650, -0659).
+
+Rollback: revert this PR and put the shared checkout back on `39af09e3`. The forks' old
+commits are tagged `bevy-526f9e40`.

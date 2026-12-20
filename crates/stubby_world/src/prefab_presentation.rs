@@ -87,14 +87,15 @@ impl Plugin for PrefabPresentationPlugin {
                 .after(stubby_core::MachineInteractionSet),
         )
         .add_systems(
-            PostUpdate,
+            // The schedule that poses animated models, just before `PostUpdate`.
+            AnimationApply,
             (
                 pose_parts,
                 shade_materials,
                 seek_animations,
                 seek_idle_clips,
             )
-                .before(bevy::app::AnimationSystems),
+                .before(AnimationApplySystems::Prepare),
         );
     }
 }
@@ -535,6 +536,7 @@ fn prepare_animations(
         let mut named: Vec<_> = gltf
             .named_animations
             .iter()
+            .filter_map(|(name, index)| Some((name, &gltf.animations.get(*index)?.clip)))
             // One-beat clips, played on the placement's clock: the burbler's `Bubble_<n>_Burble`
             // and any model's `<name>_Beat` (a ripple pool's rings).
             .filter(|(name, _)| {
@@ -655,7 +657,12 @@ fn loop_idle_clips(
             continue;
         };
         let name = chosen.map_or("Idle", |c| c.clip.as_str());
-        let Some(idle) = gltf.named_animations.get(name) else {
+        let Some(idle) = gltf
+            .named_animations
+            .get(name)
+            .and_then(|index| gltf.animations.get(*index))
+            .map(|animation| &animation.clip)
+        else {
             commands.entity(player).insert(IdleChecked);
             continue;
         };

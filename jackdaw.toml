@@ -5,7 +5,7 @@ package = "stubby_jackdaw"
 version = "0.21.0-dev"
 bevy = "main"
 channel = "bleeding-edge"
-bevy_rev = "526f9e40253348a52a0d0380db98e287e4b5e0b3"
+bevy_rev = "12d8cb54426884d67696b4f0595c15da79006b31"
 
 [[run]]
 name = "Desert opening"

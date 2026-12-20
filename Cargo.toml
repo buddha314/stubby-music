@@ -35,11 +35,11 @@ backtrace = "0.3"
 
 # Jackdaw crates from the buddha314 fork, at the revision compatibility.json records
 # (tools/jackdaw.sh sync rewrites `rev`; tools/jackdaw.sh link builds against ~/src/jackdaw).
-jackdaw_terrain = { git = "https://github.com/buddha314/jackdaw.git", rev = "39af09e36a272ece810353604ce85823067f596a", default-features = false }
-jackdaw_prefab = { git = "https://github.com/buddha314/jackdaw.git", rev = "39af09e36a272ece810353604ce85823067f596a" }
-jackdaw_runtime = { git = "https://github.com/buddha314/jackdaw.git", rev = "39af09e36a272ece810353604ce85823067f596a" }
-jackdaw_scene_types = { git = "https://github.com/buddha314/jackdaw.git", rev = "39af09e36a272ece810353604ce85823067f596a" }
-jackdaw_bsn = { git = "https://github.com/buddha314/jackdaw.git", rev = "39af09e36a272ece810353604ce85823067f596a" }
+jackdaw_terrain = { git = "https://github.com/buddha314/jackdaw.git", rev = "0f887f573973e8b03f084ee03fc79b6c6f60249e", default-features = false }
+jackdaw_prefab = { git = "https://github.com/buddha314/jackdaw.git", rev = "0f887f573973e8b03f084ee03fc79b6c6f60249e" }
+jackdaw_runtime = { git = "https://github.com/buddha314/jackdaw.git", rev = "0f887f573973e8b03f084ee03fc79b6c6f60249e" }
+jackdaw_scene_types = { git = "https://github.com/buddha314/jackdaw.git", rev = "0f887f573973e8b03f084ee03fc79b6c6f60249e" }
+jackdaw_bsn = { git = "https://github.com/buddha314/jackdaw.git", rev = "0f887f573973e8b03f084ee03fc79b6c6f60249e" }
 
 [profile.dev]
 debug = 0
@@ -94,4 +94,5 @@ aeronet_io = { git = "https://github.com/buddha314/aeronet", branch = "bevy-main
 aeronet_steam = { git = "https://github.com/buddha314/aeronet", branch = "bevy-main" }
 leafwing-input-manager = { git = "https://github.com/buddha314/leafwing-input-manager", branch = "bevy-main" }
 glam_matrix_extras = { git = "https://github.com/buddha314/glam_matrix_extras", branch = "bevy-main" }
+glamx = { git = "https://github.com/buddha314/glamx", branch = "bevy-main" }
 bevy_mod_outline = { git = "https://github.com/buddha314/bevy_mod_outline", branch = "bevy-main" }

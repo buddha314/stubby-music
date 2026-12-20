@@ -1,7 +1,7 @@
 //! Game animation metadata for the render parts provided by Jackdaw's LOD tools.
 //! Does not generate, select, replace, or switch any model/LOD geometry.
 use bevy::{
-    gltf::{Gltf, GltfMesh, GltfNode},
+    gltf::{Gltf, GltfNode},
     prelude::*,
 };
 use jackdaw_runtime::LodPart;
@@ -32,11 +32,7 @@ impl Plugin for ModelPartBindingsPlugin {
             .add_systems(Update, (bind_parts, restore_sockets, solid_boulders));
     }
 }
-fn node_frame(
-    id: AssetId<GltfNode>,
-    nodes: &Assets<GltfNode>,
-    parents: &HashMap<AssetId<GltfNode>, AssetId<GltfNode>>,
-) -> Transform {
+fn node_frame(id: usize, nodes: &[GltfNode], parents: &HashMap<usize, usize>) -> Transform {
     let local = nodes
         .get(id)
         .map_or(Transform::default(), |node| node.transform);
@@ -53,23 +49,20 @@ fn controls(node: &GltfNode) -> bool {
         })
     })
 }
-fn metadata(
-    gltf: &Gltf,
-    nodes: &Assets<GltfNode>,
-    meshes: &Assets<GltfMesh>,
-) -> Option<HashMap<AssetId<Mesh>, Vec<Metadata>>> {
-    let all: Vec<_> = gltf
-        .nodes
+/// Each node's parent, by index into the model's nodes.
+fn node_parents(nodes: &[GltfNode]) -> HashMap<usize, usize> {
+    nodes
         .iter()
-        .map(|handle| nodes.get(handle).map(|node| (handle.id(), node)))
-        .collect::<Option<_>>()?;
-    let parents: HashMap<_, _> = all
+        .enumerate()
+        .flat_map(|(id, node)| node.children.iter().map(move |child| (*child, id)))
+        .collect()
+}
+fn metadata(gltf: &Gltf) -> Option<HashMap<AssetId<Mesh>, Vec<Metadata>>> {
+    let nodes = gltf.nodes.as_slice();
+    let parents = node_parents(nodes);
+    let blooms = nodes
         .iter()
-        .flat_map(|(id, node)| node.children.iter().map(move |child| (child.id(), *id)))
-        .collect();
-    let blooms = all
-        .iter()
-        .filter_map(|(_, node)| {
+        .filter_map(|node| {
             node.name
                 .strip_prefix("Bloom_")
                 .and_then(|index| index.parse::<usize>().ok())
@@ -77,12 +70,12 @@ fn metadata(
         .max()
         .map_or(1, |index| index + 1);
     let mut result: HashMap<_, Vec<_>> = HashMap::new();
-    for (id, node) in &all {
-        let Some(mesh) = node.mesh.as_ref() else {
+    for (id, node) in nodes.iter().enumerate() {
+        let Some(mesh) = node.mesh else {
             continue;
         };
-        let mesh = meshes.get(mesh)?;
-        let mut current = Some(*id);
+        let mesh = gltf.meshes.get(mesh)?;
+        let mut current = Some(id);
         let mut control = None;
         let mut sway = None;
         while let Some(id) = current {
@@ -107,7 +100,7 @@ fn metadata(
             .and_then(|extras| serde_json::from_str::<serde_json::Value>(&extras.value).ok())
             .unwrap_or_else(|| serde_json::json!({}));
         extras["runtime_bloom_count"] = serde_json::json!(blooms);
-        let frame = node_frame(*id, nodes, &parents);
+        let frame = node_frame(id, nodes, &parents);
         let info = Metadata {
             name: control.map_or_else(String::new, |node| node.name.clone()),
             extras,
@@ -130,8 +123,6 @@ fn bind_parts(
     server: Res<AssetServer>,
     imports: Option<Res<ModelLodIndex>>,
     gltfs: Res<Assets<Gltf>>,
-    nodes: Option<Res<Assets<GltfNode>>>,
-    meshes: Option<Res<Assets<GltfMesh>>>,
     parts: Query<(Entity, &Mesh3d, &Transform), (With<LodPart>, Without<AssetPart>)>,
     parents: Query<&ChildOf>,
     roots: Query<&PlacedAsset>,
@@ -146,9 +137,6 @@ fn bind_parts(
     }) {
         profiles.parts.clear();
     }
-    let (Some(nodes), Some(meshes)) = (nodes, meshes) else {
-        return;
-    };
     for (entity, mesh, rest) in &parts {
         let Some(root) = parents
             .iter_ancestors(entity)
@@ -186,7 +174,7 @@ fn bind_parts(
             let Some(gltf) = gltfs.get(&handle) else {
                 continue;
             };
-            let Some(info) = metadata(gltf, &nodes, &meshes) else {
+            let Some(info) = metadata(gltf) else {
                 continue;
             };
             entry.insert(info);
@@ -256,20 +244,10 @@ struct SocketsRestored;
 
 /// The model's sockets: childless empties outside its levels of detail (`Interact`,
 /// `Sparks`, a light socket), as `(name, frame in the model)`.
-fn sockets(
-    gltf: &Gltf,
-    nodes: &Assets<GltfNode>,
-) -> Option<Vec<(String, Transform, Option<bevy::gltf::GltfExtras>)>> {
-    let all: Vec<_> = gltf
-        .nodes
-        .iter()
-        .map(|handle| nodes.get(handle).map(|node| (handle.id(), node)))
-        .collect::<Option<_>>()?;
-    let parents: HashMap<_, _> = all
-        .iter()
-        .flat_map(|(id, node)| node.children.iter().map(move |child| (child.id(), *id)))
-        .collect();
-    let in_level = |mut id: AssetId<GltfNode>| {
+fn sockets(gltf: &Gltf) -> Vec<(String, Transform, Option<bevy::gltf::GltfExtras>)> {
+    let nodes = gltf.nodes.as_slice();
+    let parents = node_parents(nodes);
+    let in_level = |mut id: usize| {
         while let Some(parent) = parents.get(&id) {
             if nodes.get(*parent).is_some_and(|n| n.name.contains("_LOD")) {
                 return true;
@@ -278,23 +256,23 @@ fn sockets(
         }
         false
     };
-    Some(
-        all.iter()
-            .filter(|(id, node)| {
-                node.mesh.is_none()
-                    && node.children.is_empty()
-                    && parents.contains_key(id)
-                    && !in_level(*id)
-            })
-            .map(|(id, node)| {
-                (
-                    node.name.clone(),
-                    node_frame(*id, nodes, &parents),
-                    node.extras.clone(),
-                )
-            })
-            .collect(),
-    )
+    nodes
+        .iter()
+        .enumerate()
+        .filter(|(id, node)| {
+            node.mesh.is_none()
+                && node.children.is_empty()
+                && parents.contains_key(id)
+                && !in_level(*id)
+        })
+        .map(|(id, node)| {
+            (
+                node.name.clone(),
+                node_frame(id, nodes, &parents),
+                node.extras.clone(),
+            )
+        })
+        .collect()
 }
 
 /// Jackdaw's LOD runtime flattens a level into bare meshes, so a flattened model's
@@ -305,14 +283,10 @@ fn sockets(
 fn restore_sockets(
     mut commands: Commands,
     gltfs: Res<Assets<Gltf>>,
-    nodes: Option<Res<Assets<GltfNode>>>,
     profiles: Res<Profiles>,
     parts: Query<(&Mesh3d, &AssetPart), With<LodPart>>,
     restored: Query<(), With<SocketsRestored>>,
 ) {
-    let Some(nodes) = nodes else {
-        return;
-    };
     // `SocketsRestored` lands when the commands apply, after this loop: a model drawn by
     // several flattened meshes would otherwise get its sockets once per mesh (2026-11-20:
     // each rock opening, and the campfire's `Interact`, were doubled or tripled).
@@ -331,9 +305,7 @@ fn restore_sockets(
         let Some(gltf) = profiles.models.get(&file).and_then(|h| gltfs.get(h)) else {
             continue;
         };
-        let Some(sockets) = sockets(gltf, &nodes) else {
-            continue;
-        };
+        let sockets = sockets(gltf);
         done.insert(part.root);
         commands
             .entity(part.root)
@@ -363,16 +335,11 @@ struct CollisionBuilt;
 fn solid_boulders(
     mut commands: Commands,
     gltfs: Res<Assets<Gltf>>,
-    nodes: Option<Res<Assets<GltfNode>>>,
-    gltf_meshes: Option<Res<Assets<GltfMesh>>>,
     meshes: Res<Assets<Mesh>>,
     profiles: Res<Profiles>,
     parts: Query<(&Mesh3d, &AssetPart), With<LodPart>>,
     roots: Query<&PlacedAsset, Without<CollisionBuilt>>,
 ) {
-    let (Some(nodes), Some(gltf_meshes)) = (nodes, gltf_meshes) else {
-        return;
-    };
     for (mesh, part) in &parts {
         let Ok(asset) = roots.get(part.root) else {
             continue;
@@ -394,7 +361,7 @@ fn solid_boulders(
         let Some(gltf) = profiles.models.get(&file).and_then(|h| gltfs.get(h)) else {
             continue;
         };
-        let Some(colliders) = level_colliders(gltf, &nodes, &gltf_meshes, &meshes, "_LOD0") else {
+        let Some(colliders) = level_colliders(gltf, &meshes, "_LOD0") else {
             continue;
         };
         commands
@@ -418,21 +385,12 @@ fn solid_boulders(
 /// frame in the model. `None` until every mesh is loaded.
 fn level_colliders(
     gltf: &Gltf,
-    nodes: &Assets<GltfNode>,
-    gltf_meshes: &Assets<GltfMesh>,
     meshes: &Assets<Mesh>,
     level: &str,
 ) -> Option<Vec<(avian3d::prelude::Collider, Transform)>> {
-    let all: Vec<_> = gltf
-        .nodes
-        .iter()
-        .map(|handle| nodes.get(handle).map(|node| (handle.id(), node)))
-        .collect::<Option<_>>()?;
-    let parents: HashMap<_, _> = all
-        .iter()
-        .flat_map(|(id, node)| node.children.iter().map(move |child| (child.id(), *id)))
-        .collect();
-    let under = |mut id: AssetId<GltfNode>| loop {
+    let nodes = gltf.nodes.as_slice();
+    let parents = node_parents(nodes);
+    let under = |mut id: usize| loop {
         if nodes.get(id).is_some_and(|n| n.name.ends_with(level)) {
             return true;
         }
@@ -442,15 +400,15 @@ fn level_colliders(
         }
     };
     let mut out = Vec::new();
-    for (id, node) in &all {
-        let Some(mesh) = node.mesh.as_ref() else {
+    for (id, node) in nodes.iter().enumerate() {
+        let Some(mesh) = node.mesh else {
             continue;
         };
-        if !under(*id) {
+        if !under(id) {
             continue;
         }
-        let frame = node_frame(*id, nodes, &parents);
-        for primitive in &gltf_meshes.get(mesh)?.primitives {
+        let frame = node_frame(id, nodes, &parents);
+        for primitive in &gltf.meshes.get(mesh)?.primitives {
             let mesh = meshes.get(&primitive.mesh)?;
             if let Some(collider) = avian3d::prelude::Collider::trimesh_from_mesh(mesh) {
                 out.push((collider, frame));

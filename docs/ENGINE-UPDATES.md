@@ -112,13 +112,15 @@ the fork's `bevy-main` branch. Those branches are **shared by every buddha314 ga
   game's graph. An unused patch makes Cargo warn on every command (the template
   leaves out `bevy_mod_outline`).
 - **One avian.** The game takes `avian3d` from the workspace. Jackdaw's own Physics
-  module (`jackdaw.toml` `[modules]`) depends on jbuehler23's avian fork, a second
-  avian, so the pin check fails while `Cargo.lock` holds two. Keep the module off,
-  or, to use it, add `[patch."https://github.com/jbuehler23/avian"]` entries that
-  point `avian3d` and its helpers at our forks, so both resolve to one.
+  module (`jackdaw.toml` `[modules]`) depends on buddha314/avian's `jackdaw-module`
+  branch, a second avian, so the pin check fails while `Cargo.lock` holds two. Keep the
+  module off in a game that uses avian itself.
 - **A fork that needs a real code change** (a port when Bevy moves glam, a bug fix)
   is done once, for every game, on the fork's `bevy-main-base` branch: see *Our forks*
   below. Never commit by hand on `bevy-main`; the next `ensure` replaces it.
+- **A fork with no Bevy dependency** (`glamx`, forked only because parry needs it on
+  Bevy's glam) has nothing to generate. Mark it `"generated": false`: its `bevy-main` is
+  pushed by hand, `base` is that branch's commit, and `ensure` only checks they agree.
 - **Several crates from one repository** (lightyear's 21) are one entry each, with
   the same `fork`, `upstream` and `base`. `ensure` builds each repository once and
   refuses entries that disagree. They are separate entries only so that `patch`
