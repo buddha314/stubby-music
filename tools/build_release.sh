@@ -53,7 +53,7 @@ steam_audio_source="$(dirname "$(dirname "$(dirname "$steam_audio_linux")")")/so
 # The Steamworks redistributable from the newest steamworks-sys build under <dir>.
 steam_api() {  # steam_api <target dir> <file name>
     local found
-    found="$(find "$1" -path '*/build/steamworks-sys-*/out/*' -name "$2" -printf '%T@ %p\n' 2>/dev/null \
+    found="$(find "$1" -path '*/build/steamworks-sys*/out/*' -name "$2" -printf '%T@ %p\n' 2>/dev/null \
         | sort -n | tail -1 | cut -d' ' -f2-)"
     [[ -n "$found" ]] || { echo "no $2 under ${1#"$repo_dir"/}: did the build include steamworks?" >&2; exit 1; }
     echo "$found"

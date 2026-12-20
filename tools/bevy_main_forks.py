@@ -17,6 +17,10 @@ identical), or pass --rebase-shared when moving every game to the new base on pu
     tools/bevy_main_forks.py ensure [--rebase-shared]  # create forks/branches, push
     tools/bevy_main_forks.py patch                     # print the [patch.crates-io] block
 
+A fork marked `"generated": false` has no Bevy dependencies to rewrite (glamx, which is
+forked only to move to Bevy's glam). Its branch is maintained by hand: `ensure` checks
+that it is at `base` and never pushes it.
+
 Our own changes to a fork (a port, a fix) live on its `bevy-main-base` branch: the
 release plus our commits, recorded as the fork's `base`. `docs/ENGINE-UPDATES.md`
 *Our forks* says how to add one and how to move to a new upstream release.
@@ -80,6 +84,18 @@ def local_clone(fork):
     return name, path
 
 
+def check_by_hand(name, path, fork, branch):
+    """A hand-maintained fork: its branch must be exactly `base`, so that every game's
+    manifest says what the shared branch holds."""
+    head = subprocess.run(['git', 'rev-parse', '-q', '--verify', f'fork/{branch}'], cwd=path,
+                          capture_output=True, text=True).stdout.strip()
+    if head != fork['base']:
+        sys.exit(f"{name}: {branch} is at {head[:12] or 'nothing'}, but the manifest says "
+                 f"{fork['base'][:12]}. Push the port to {fork['fork']} {branch} and set `base` "
+                 "to it in every game.")
+    print(f"{name}: {branch} is current (maintained by hand)")
+
+
 def ensure(config, rebase_shared=False):
     for fork in repositories(config):
         owner_repo = fork['fork'].removeprefix('https://github.com/')
@@ -87,6 +103,9 @@ def ensure(config, rebase_shared=False):
             upstream = fork['upstream'].removeprefix('https://github.com/')
             run('gh', 'repo', 'fork', upstream, '--clone=false', '--default-branch-only')
         name, path = local_clone(fork)
+        if not fork.get('generated', True):
+            check_by_hand(name, path, fork, config['branch'])
+            continue
         run('git', 'checkout', '-q', '-f', '-B', config['branch'], fork['base'], cwd=path)
         changed = []
         for manifest in run('git', 'ls-files', '*Cargo.toml', cwd=path, capture=True).splitlines():
@@ -147,7 +166,9 @@ def status(config):
         # Ours: commits in the base that upstream has on no branch or tag.
         ours = git('log', '--oneline', '--no-merges', base, '--not', '--remotes=origin',
                    '--tags') if base else ''
-        generated = git('rev-parse', '-q', '--verify', f"fork/{config['branch']}^")
+        tip = f"fork/{config['branch']}"
+        generated = git('rev-parse', '-q', '--verify',
+                        f'{tip}^' if fork.get('generated', True) else tip)
         latest = latest_release(fork['crate'])
         line = f"{name}: {fork['crate']} {fork['version']}"
         if latest and latest != fork['version']:

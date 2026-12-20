@@ -52,6 +52,12 @@ impl AssetLoader for SampleLoader {
             })?;
         Ok(SampleWav { rate, channels })
     }
+
+    /// Bevy picks a loader by extension alone. The game has no `bevy_audio`, whose loader
+    /// also takes `.wav`.
+    fn extensions(&self) -> &[&str] {
+        &["wav"]
+    }
 }
 
 fn sync_discoveries(

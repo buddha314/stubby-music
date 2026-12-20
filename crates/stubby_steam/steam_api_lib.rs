@@ -23,22 +23,27 @@ fn steam_api_run_path() {
     }
 }
 
-/// The newest `target/<profile>/build/steamworks-sys-*/out` holding `libsteam_api.so`.
-/// Build scripts of dependencies run first, so it exists by now.
+/// The newest `steamworks-sys` build output holding `libsteam_api.so`: cargo keeps it in
+/// `target/<profile>/build/steamworks-sys/<hash>/out`, and before Rust 1.100 in
+/// `build/steamworks-sys-<hash>/out`. Build scripts of dependencies run first, so it
+/// exists by now.
 #[allow(dead_code)]
 fn steamworks_build_output() -> Option<std::path::PathBuf> {
     let out = std::path::PathBuf::from(std::env::var("OUT_DIR").ok()?);
-    let builds = out.parent()?.parent()?; // target/<profile>/build
-    std::fs::read_dir(builds)
-        .ok()?
-        .flatten()
-        .filter(|entry| {
-            entry
-                .file_name()
-                .to_string_lossy()
-                .starts_with("steamworks-sys-")
-        })
-        .map(|entry| entry.path().join("out"))
+    let builds = out.ancestors().find(|dir| dir.ends_with("build"))?;
+    let folders = |dir: &std::path::Path| {
+        std::fs::read_dir(dir)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .map(|entry| entry.path())
+    };
+    folders(&builds.join("steamworks-sys"))
+        .chain(folders(builds).filter(|dir| {
+            dir.file_name()
+                .is_some_and(|name| name.to_string_lossy().starts_with("steamworks-sys-"))
+        }))
+        .map(|dir| dir.join("out"))
         .filter(|dir| dir.join("libsteam_api.so").is_file())
         .max_by_key(|dir| dir.metadata().and_then(|m| m.modified()).ok())
 }

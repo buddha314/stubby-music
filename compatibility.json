@@ -1,8 +1,8 @@
 {
   "schema_version": 1,
   "jackdaw": {
-    "revision": "39af09e36a272ece810353604ce85823067f596a",
-    "upstream_revision": "b7267d0dbf8c4ec5cae08ec7253551dd76404302",
+    "revision": "0f887f573973e8b03f084ee03fc79b6c6f60249e",
+    "upstream_revision": "dd278df3377f6726bdb517ab865ece6680e89451",
     "version": "0.21.0-dev",
     "origin": "https://github.com/buddha314/jackdaw.git",
     "upstream": "https://github.com/jbuehler23/jackdaw.git",
@@ -11,8 +11,8 @@
   },
   "bevy": {
     "version": "0.20.0-dev",
-    "source": "git+https://github.com/bevyengine/bevy?branch=main#526f9e40253348a52a0d0380db98e287e4b5e0b3",
+    "source": "git+https://github.com/bevyengine/bevy?branch=main#12d8cb54426884d67696b4f0595c15da79006b31",
     "line": "main"
   },
-  "rust": "1.99.0"
+  "rust": "1.100.0"
 }
